@@ -1,4 +1,4 @@
-const CACHE_NAME = "tttk-v25-1-pwa";
+const CACHE_NAME = "tttk-v25-2-pwa";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

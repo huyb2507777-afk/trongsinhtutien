@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <title>Trọng Sinh Tu Tiên Ký: Thiên Mệnh Luân Hồi (v25.1 App)</title>
+  <title>Trọng Sinh Tu Tiên Ký: Thiên Mệnh Luân Hồi (v25.2 App)</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -22,22 +22,28 @@
       <button class="btn btn-sec btn-sm" data-action="wipe-save">Xóa Lưu & Khởi Động Lại</button>
     </div>
 
-    <!-- Thanh Đỉnh -->
+    <!-- Thanh Đỉnh (Gọn 1 hàng trên Mobile) -->
     <header class="topbar">
-      <div class="brand">📜 Trọng Sinh Tu Tiên Ký</div>
+      <div class="brand">
+        <span class="brand-full">📜 Trọng Sinh Tu Tiên Ký</span>
+        <span class="brand-short">📜 Tu Tiên Ký</span>
+      </div>
       <div class="top-actions">
-        <button class="btn btn-sec btn-sm" data-action="font-size" data-arg="sm" title="Cỡ chữ nhỏ">A-</button>
-        <button class="btn btn-sec btn-sm" data-action="font-size" data-arg="md" title="Cỡ chữ vừa">A</button>
-        <button class="btn btn-sec btn-sm" data-action="font-size" data-arg="lg" title="Cỡ chữ lớn">A+</button>
-        <button id="btnTheme" class="btn btn-sec btn-sm" data-action="toggle-theme">☾ Tối</button>
-        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="codex">Đồ Giám</button>
-        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="guide">Đồ Lục</button>
-        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="tombs">Cổ Mộ</button>
-        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="history">Tiền Kiếp</button>
-        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="save">Sao Lưu</button>
-        <button id="btnInstallApp" class="btn btn-primary btn-sm hidden" title="Cài thành ứng dụng toàn màn hình">📲 Cài App</button>
+        <button id="btnFontCycle" class="btn btn-sec btn-sm" data-action="cycle-font" title="Đổi cỡ chữ (Nhỏ / Vừa / Lớn)">Aa</button>
+        <button id="btnTheme" class="btn btn-sec btn-sm" data-action="toggle-theme" title="Đổi Sáng / Tối">☾</button>
+        <div class="top-desktop-links">
+          <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="codex">Đồ Giám</button>
+          <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="guide">Đồ Lục</button>
+          <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="tombs">Cổ Mộ</button>
+          <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="history">Tiền Kiếp</button>
+          <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="save">Sao Lưu</button>
+        </div>
+        <button id="btnInstallApp" class="btn btn-primary btn-sm hidden" title="Cài thành ứng dụng toàn màn hình">📲 Cài</button>
+        <button id="btnTopMenu" class="btn btn-sec btn-sm top-menu-btn" data-action="toggle-top-menu" title="Mở tiện ích">☰</button>
       </div>
     </header>
+    <!-- Menu Tiện Ích Gọn Cho Mobile -->
+    <div id="topMenuDrawer" class="top-menu-drawer hidden"></div>
 
     <!-- Màn Hình Luân Hồi Điện -->
     <main id="startScreen" class="start-screen"></main>
