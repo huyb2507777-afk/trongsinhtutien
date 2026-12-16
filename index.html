@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi" data-font="md" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf8f0" id="metaThemeColor">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tu Tiên Ký">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>Trọng Sinh Tu Tiên Ký: Thiên Mệnh Luân Hồi (v25.1 App)</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Thanh Cứu Hộ Lỗi Toàn Cục -->
+    <div id="rescueBanner" class="rescue-banner hidden">
+      <span id="rescueMsg">Đã phát hiện sự cố thực thi.</span>
+      <button class="btn btn-sec btn-sm" data-action="wipe-save">Xóa Lưu & Khởi Động Lại</button>
+    </div>
+
+    <!-- Thanh Đỉnh -->
+    <header class="topbar">
+      <div class="brand">📜 Trọng Sinh Tu Tiên Ký</div>
+      <div class="top-actions">
+        <button class="btn btn-sec btn-sm" data-action="font-size" data-arg="sm" title="Cỡ chữ nhỏ">A-</button>
+        <button class="btn btn-sec btn-sm" data-action="font-size" data-arg="md" title="Cỡ chữ vừa">A</button>
+        <button class="btn btn-sec btn-sm" data-action="font-size" data-arg="lg" title="Cỡ chữ lớn">A+</button>
+        <button id="btnTheme" class="btn btn-sec btn-sm" data-action="toggle-theme">☾ Tối</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="codex">Đồ Giám</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="guide">Đồ Lục</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="tombs">Cổ Mộ</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="history">Tiền Kiếp</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="save">Sao Lưu</button>
+        <button id="btnInstallApp" class="btn btn-primary btn-sm hidden" title="Cài thành ứng dụng toàn màn hình">📲 Cài App</button>
+      </div>
+    </header>
+
+    <!-- Màn Hình Luân Hồi Điện -->
+    <main id="startScreen" class="start-screen"></main>
+
+    <!-- Không Gian Chơi 3 Cột (Desktop) / 3 Tab (Mobile) -->
+    <main id="gameWorkspace" class="workspace hidden">
+      <!-- Cột Trái: Đạo Thể -->
+      <section id="leftPanel" class="col-panel left-panel"></section>
+
+      <!-- Cột Giữa: Mini-HUD Mobile + Nhật Ký + Event Dock + Action Bar -->
+      <section id="centerPanel" class="col-panel center-panel mob-active">
+        <div id="mobileMiniHud" class="mobile-mini-hud"></div>
+        <div id="logFilterBar" class="log-filter-bar"></div>
+        <div class="log-wrap">
+          <div id="logList" class="log-list"></div>
+          <button id="btnScrollBottom" class="btn-scroll-bottom hidden" data-action="scroll-bottom">↓ Xuống Cuối</button>
+        </div>
+        <div id="eventDock" class="event-dock hidden"></div>
+        <div id="actionBar" class="action-bar"></div>
+      </section>
+
+      <!-- Cột Phải: Túi Đan / Công Pháp / Pháp Bảo / Ân Oán -->
+      <section id="rightPanel" class="col-panel right-panel"></section>
+    </main>
+
+    <!-- Thanh 3 Tab Đáy Mobile (Ẩn hoàn toàn trên Desktop >= 960px) -->
+    <nav id="mobileNav" class="mobile-nav hidden">
+      <button class="mnav-btn" data-action="mobile-tab" data-arg="stats">☯ Đạo Thể</button>
+      <button class="mnav-btn active" data-action="mobile-tab" data-arg="log">
+        📜 Nhật Ký <span id="mobLogDot" class="mnav-dot hidden"></span>
+      </button>
+      <button class="mnav-btn" data-action="mobile-tab" data-arg="bag">🎒 Túi & Duyên</button>
+    </nav>
+  </div>
+
+  <!-- Nghi Thức Nhập Thế (Canvas 60fps) -->
+  <div id="ceremonyOverlay" class="ceremony-overlay hidden">
+    <canvas id="ceremonyCanvas"></canvas>
+    <div class="cer-topbar">
+      <button id="cerSpeedBtn" class="btn btn-sec btn-sm" data-action="cer-speed">Tốc độ: 1x</button>
+      <button id="cerSoundBtn" class="btn btn-sec btn-sm" data-action="cer-sound">Âm: Bật</button>
+      <button class="btn btn-sec btn-sm" data-action="cer-skip">Bỏ Qua (Esc)</button>
+    </div>
+    <div id="ceremonyStage" class="cer-stage"></div>
+    <div id="ceremonyFooter" class="cer-footer hidden">
+      <button class="btn btn-primary btn-lg" data-action="cer-enter">✦ Bước Vào Tiên Đồ (Space / Enter) ✦</button>
+    </div>
+  </div>
+
+  <!-- Modal Bắt Buộc (Độ Lôi Kiếp / Sinh Tử Môn / Văn Bia Sử Ký) -->
+  <div id="blockingModal" class="modal-backdrop hidden"></div>
+
+  <!-- Modal Tiện Ích (Đồ Giám / Đồ Lục / Cổ Mộ / Tiền Kiếp / Sao Lưu) -->
+  <div id="utilityModal" class="modal-backdrop hidden"></div>
+
+  <!-- Toast Thông Báo -->
+  <div id="toastBox" class="toast"></div>
+
+  <!-- Nạp tuần tự theo chuẩn Classic Script (chạy thẳng bằng file:// không cần server!) -->
+  <script src="js/data.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/ceremony.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/pwa.js"></script>
+</body>
+</html>

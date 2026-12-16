@@ -1,0 +1,36 @@
+{
+  "id": "./",
+  "name": "Trọng Sinh Tu Tiên Ký: Thiên Mệnh Luân Hồi",
+  "short_name": "Tu Tiên Ký",
+  "description": "Game tu tiên text-based thuần RNG v25.1 — 64 Thiên Phú, 32 Công Pháp, 26 Võ Kỹ, 14 Liên Chiêu, 116+ Kỳ Ngộ, chơi 100% offline.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171411",
+  "theme_color": "#171411",
+  "lang": "vi",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
