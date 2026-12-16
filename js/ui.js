@@ -13,6 +13,7 @@ TTTK.UI = (function(){
   let logLimit = 120;
   let eventCollapsed = false;
   let autoPopoverOpen = false;
+  let topMenuOpen = false;
   let openModal = null;       // "codex" | "guide" | "history" | "tombs" | "save" | null
   let codexSub = "talents";   // "talents" | "fusions"
   let codexRarity = "all";
@@ -60,10 +61,15 @@ TTTK.UI = (function(){
   function applySettings(){
     const meta = E.getMeta();
     const st = meta.settings || {};
-    document.documentElement.setAttribute("data-font", st.fontSize || "md");
+    const fs = st.fontSize || "md";
+    document.documentElement.setAttribute("data-font", fs);
     document.documentElement.setAttribute("data-theme", st.darkMode ? "dark" : "light");
+    const fontBtn = document.getElementById("btnFontCycle");
+    if(fontBtn){
+      fontBtn.textContent = fs === "sm" ? "Aa-" : (fs === "lg" ? "Aa+" : "Aa");
+    }
     const themeBtn = document.getElementById("btnTheme");
-    if(themeBtn) themeBtn.textContent = st.darkMode ? "☀ Sáng" : "☾ Tối";
+    if(themeBtn) themeBtn.textContent = st.darkMode ? "☀" : "☾";
     const metaTheme = document.getElementById("metaThemeColor");
     if(metaTheme) metaTheme.setAttribute("content", st.darkMode ? "#211d18" : "#fbf8f0");
   }
@@ -549,6 +555,9 @@ TTTK.UI = (function(){
           Tĩnh Dưỡng (${healCost} LT)
         </button>
         ${canManualNear ? `<button class="btn btn-danger btn-sm" data-action="manual-neardeath">☠ Cấm Thuật Cận Tử</button>` : ""}
+        <button class="btn btn-danger-outline btn-sm" data-action="open-modal" data-arg="suicide" ${S.dead||auto.running?"disabled":""} title="Chủ động binh giải, làm lại đời mới">
+          ☠ Binh Giải
+        </button>
       </div>
     `;
   }
@@ -964,6 +973,16 @@ TTTK.UI = (function(){
           <button class="btn btn-gold btn-sm" data-action="import-save">Nhập Mã Lưu</button>
         </div>
       `;
+    } else if(openModal === "suicide"){
+      title = "☠ Xác Nhận Binh Giải — Làm Lại Đời Mới";
+      body = `
+        <p style="margin-top:0">Ngươi có chắc muốn <b>Binh Giải Tán Công</b> kết thúc ngay kiếp sống hiện tại không?</p>
+        <p class="inv-desc">Kiếp này sẽ khép lại ngay lập tức (vẫn tính Điểm Luân Hồi RP, lưu Điện Đường Tiền Kiếp và Cổ Mộ nếu từ Trúc Cơ trở lên) để ngươi tái nhập Luân Hồi Điện tạo đời mới.</p>
+        <div class="end-actions" style="margin-top:14px">
+          <button class="btn btn-sec" data-action="close-modal">Hủy Bỏ</button>
+          <button class="btn btn-danger" data-action="confirm-suicide">☠ Xác Nhận Binh Giải</button>
+        </div>
+      `;
     }
 
     host.innerHTML = `
@@ -980,6 +999,29 @@ TTTK.UI = (function(){
   // ============================================================
   // RENDER TỔNG THỂ
   // ============================================================
+  function renderTopMenuDrawer(S){
+    const drawer = document.getElementById("topMenuDrawer");
+    const btn = document.getElementById("btnTopMenu");
+    if(!drawer) return;
+    if(btn) btn.textContent = topMenuOpen ? "✕" : "☰";
+    if(!topMenuOpen){
+      drawer.classList.add("hidden");
+      drawer.innerHTML = "";
+      return;
+    }
+    drawer.classList.remove("hidden");
+    drawer.innerHTML = `
+      <div class="tmd-grid">
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="codex">📖 Đồ Giám</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="guide">🧭 Đồ Lục</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="tombs">🪦 Cổ Mộ</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="history">⏳ Tiền Kiếp</button>
+        <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="save">💾 Sao Lưu</button>
+        ${(S && !S.dead) ? `<button class="btn btn-danger-outline btn-sm" data-action="open-modal" data-arg="suicide">☠ Binh Giải</button>` : ""}
+      </div>
+    `;
+  }
+
   function render(){
     applySettings();
     const S = E.getState();
@@ -1014,6 +1056,7 @@ TTTK.UI = (function(){
       renderCenterPanel(S);
       renderRightPanel(S);
     }
+    renderTopMenuDrawer(S);
     renderPendingModal(S);
     renderUtilityModal();
   }
@@ -1023,6 +1066,10 @@ TTTK.UI = (function(){
   // ============================================================
   function bindEvents(){
     document.addEventListener("click", (e) => {
+      if(topMenuOpen && !e.target.closest("#topMenuDrawer") && !e.target.closest("#btnTopMenu")){
+        topMenuOpen = false;
+        renderTopMenuDrawer(E.getState());
+      }
       const btn = e.target.closest("[data-action]");
       if(!btn || btn.disabled) return;
       const act = btn.getAttribute("data-action");
@@ -1094,9 +1141,24 @@ TTTK.UI = (function(){
 
         // Top bar & Settings
         case "font-size": E.setSetting("fontSize", arg); break;
+        case "cycle-font": {
+          const order = ["sm", "md", "lg"];
+          const cur = (meta.settings && meta.settings.fontSize) || "md";
+          const next = order[(order.indexOf(cur) + 1) % order.length];
+          const names = { sm:"Nhỏ", md:"Vừa", lg:"Lớn" };
+          E.setSetting("fontSize", next);
+          toast(`Cỡ chữ: ${names[next]}`);
+          break;
+        }
+        case "toggle-top-menu": topMenuOpen = !topMenuOpen; render(); break;
         case "toggle-theme": E.setSetting("darkMode", !meta.settings.darkMode); break;
-        case "open-modal": openModal = arg; wipeArmed = false; render(); break;
+        case "open-modal": openModal = arg; topMenuOpen = false; wipeArmed = false; render(); break;
         case "close-modal": openModal = null; wipeArmed = false; render(); break;
+        case "confirm-suicide":
+          openModal = null;
+          topMenuOpen = false;
+          E.voluntaryReincarnate();
+          break;
         case "copy-seed": if(S) copyText(S.seed, `Đã sao chép Mã Seed: ${S.seed}`); break;
         case "copy-chronicle": if(S) copyText(E.buildChronicleText(), "Đã sao chép Biên Niên Sử!"); break;
 

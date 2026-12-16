@@ -1712,6 +1712,14 @@ TTTK.Engine = (function(){
     saveAll(); notify();
   }
 
+  function voluntaryReincarnate(){
+    if(!state || state.dead) return;
+    stopAuto("Binh Giải");
+    state.activeEvent = null;
+    state.pendingModal = null;
+    finishLife("Binh Giải Tán Công — Tái Nhập Luân Hồi", "Chủ động binh giải tán công, dứt khoát làm lại kiếp mới.", false);
+  }
+
   function returnToStart(){
     stopAuto();
     autoStats = { years:0, tuvi:0, reason:"" };
@@ -1726,7 +1734,7 @@ TTTK.Engine = (function(){
     getState: () => state,
     getMeta: () => meta,
     get meta(){ return meta; },
-    returnToStart,
+    returnToStart, voluntaryReincarnate,
     randomSeedString,
     rng, pick, rollLucky, getLuckSummary,
     getActiveFusions, getManualLevelInfo, getManualMods, getSkillMods, getComboMods, getElementSynergy, getTalentMods, getArtifactMods, getTotalMods,
