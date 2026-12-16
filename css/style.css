@@ -797,3 +797,41 @@ kbd {
   font-weight: 700;
   color: var(--gold);
 }
+
+/* ============================================================
+   v25.2 ADDON: TOPBAR GỌN 1 HÀNG TRÊN MOBILE & MENU DRAWER
+   ============================================================ */
+.brand-short { display: none; }
+.top-desktop-links { display: inline-flex; align-items: center; gap: 5px; }
+.top-menu-btn { display: none; }
+.top-menu-drawer {
+  position: relative;
+  flex: 0 0 auto;
+  background: var(--paper-alt);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 10px;
+  box-shadow: var(--shadow);
+  z-index: 25;
+}
+.tmd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+@media (max-width: 959px) {
+  .topbar {
+    padding: 5px 10px;
+    gap: 6px;
+    min-height: 40px;
+  }
+  .brand-full { display: none; }
+  .brand-short { display: inline; font-size: 0.96em; }
+  .top-actions {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .top-desktop-links { display: none !important; }
+  .top-menu-btn { display: inline-flex !important; min-width: 34px; }
+  #btnFontCycle, #btnTheme { min-width: 34px; padding: 4px 7px; }
+}
