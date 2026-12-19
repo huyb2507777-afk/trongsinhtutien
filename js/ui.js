@@ -9,6 +9,8 @@ TTTK.UI = (function(){
   let mobileTab = "log";      // "stats" | "log" | "bag"
   let rightTab = "items";     // "items" | "manuals" | "artifacts" | "relations"
   let tangKinhSub = "manuals"; // "manuals" | "skills" | "combos"
+  let bagSub = "bag";          // "bag" | "alchemy"
+  let relSub = "sect";         // "sect" | "relations"
   let logFilter = "all";      // "all" | "major"
   let logLimit = 120;
   let eventCollapsed = false;
@@ -72,6 +74,7 @@ TTTK.UI = (function(){
     if(themeBtn) themeBtn.textContent = st.darkMode ? "☀" : "☾";
     const metaTheme = document.getElementById("metaThemeColor");
     if(metaTheme) metaTheme.setAttribute("content", st.darkMode ? "#211d18" : "#fbf8f0");
+    if(TTTK.Audio) TTTK.Audio.syncSettings(st);
   }
 
   function renderElemBadge(elemId){
@@ -225,6 +228,7 @@ TTTK.UI = (function(){
             ${left > 0 ? `✦ Nhập Thế Luân Hồi (Tự cộng +${left} điểm dư) ✦` : "✦ Nhập Thế Luân Hồi ✦"}
           </button>
           <div class="start-sub-links">
+            <button class="btn btn-gold btn-sm" data-action="open-modal" data-arg="rpShop">🛒 Cửa Hàng RP</button>
             <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="codex">Đồ Giám 64 Thiên Phú</button>
             <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="history">Điện Đường Tiền Kiếp</button>
             <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="save">Nhập / Xuất Mã Save</button>
@@ -264,6 +268,16 @@ TTTK.UI = (function(){
         </div>
         <div class="era-desc">${esc(era.desc)}</div>
       </div>
+      ${(() => {
+        const rg = TTTK.getById(TTTK.REGIONS, S.regionId) || TTTK.REGIONS[0];
+        return `<div class="card era-card" style="border-left:4px solid ${rg.color}">
+          <div class="era-top">
+            <span class="era-tag" style="color:${rg.color}">🗺 ${esc(rg.name)}</span>
+            <button class="btn-mini" data-action="open-modal" data-arg="world">Đổi Vực / Động Phủ</button>
+          </div>
+          <div class="era-desc">${esc(rg.desc)}</div>
+        </div>`;
+      })()}
 
       <div class="card">
         <div class="char-head">
@@ -287,6 +301,28 @@ TTTK.UI = (function(){
         </div>
 
         <div class="status-tags">
+          ${S.foundationTier && TTTK.FOUNDATION_TIERS[S.foundationTier] ? (() => {
+            const f = TTTK.FOUNDATION_TIERS[S.foundationTier];
+            const fr = TTTK.RARITY[f.rarity];
+            return `<span class="st-tag" style="background:${fr.bg};color:${fr.color};border:1px solid ${fr.color}" title="${esc(f.desc)}">✦ ${esc(f.name)}</span>`;
+          })() : ""}
+          ${S.goldenCoreRank && TTTK.GOLDEN_CORE_TIERS[S.goldenCoreRank] ? (() => {
+            const g = TTTK.GOLDEN_CORE_TIERS[S.goldenCoreRank];
+            const gr = TTTK.RARITY[g.rarity];
+            return `<span class="st-tag" style="background:${gr.bg};color:${gr.color};border:1px solid ${gr.color}" title="${esc(g.desc)}">◉ ${esc(g.name)}</span>`;
+          })() : ""}
+          ${S.nascentPhenom && TTTK.NASCENT_PHENOMENA[S.nascentPhenom] ? (() => {
+            const n = TTTK.NASCENT_PHENOMENA[S.nascentPhenom];
+            const nr = TTTK.RARITY[n.rarity];
+            return `<span class="st-tag" style="background:${nr.bg};color:${nr.color};border:1px solid ${nr.color}" title="${esc(n.desc)}">✧ ${esc(n.name)}</span>`;
+          })() : ""}
+          ${S.sect ? (() => {
+            const sc = TTTK.getById(TTTK.SECTS, S.sect.id);
+            const rk = TTTK.SECT_RANKS[S.sect.rank || 0];
+            const label = S.sect.foundedName || (sc ? sc.name : "Tông Môn");
+            return `<span class="st-tag good">🏛 ${esc(label)} (${esc(rk ? rk.name : "")})</span>`;
+          })() : ""}
+          ${S.partner ? `<span class="st-tag" style="background:rgba(179,58,43,0.12);color:var(--accent);border:1px solid var(--accent)">💕 Đạo Lữ: ${esc(S.partner.name)}</span>` : ""}
           ${S.bottleneck ? `<span class="st-tag warn">⚠ Kẹt Bình Cảnh</span>` : ""}
           ${S.injury > 0 ? `<span class="st-tag ${S.injury>=35?"danger":"warn"}">🩸 Đạo Thương ${S.injury}</span>` : ""}
           ${S.toxicity > 0 ? `<span class="st-tag ${S.toxicity>=30?"danger":"warn"}">☠ Đan Độc ${S.toxicity}</span>` : ""}
@@ -578,22 +614,48 @@ TTTK.UI = (function(){
     let body = "";
     if(rightTab === "items"){
       const owned = TTTK.ITEMS.filter(it => (S.items[it.id] || 0) > 0);
-      body = `
-        <div class="bag-tools">
-          <button class="btn btn-sec btn-sm" data-action="refine-pills">Luyện 2 Đan Thừa → Tinh Hoa Tu Sửa</button>
+      const herbs = (S.materials && S.materials.herb) || 0;
+      const ores = (S.materials && S.materials.ore) || 0;
+      const subBar = `
+        <div class="tk-sub-bar">
+          <button class="btn-chip ${bagSub==="bag"?"active":""}" data-action="bag-sub" data-arg="bag">Túi Đan (${owned.length})</button>
+          <button class="btn-chip ${bagSub==="alchemy"?"active":""}" data-action="bag-sub" data-arg="alchemy">🔥 Luyện Đan (🌿${herbs} • ⛏${ores})</button>
         </div>
-        ${owned.length ? owned.map(it => {
-          const r = TTTK.RARITY[it.rarity];
-          return `<div class="inv-card" style="border-left:3px solid ${r.color}">
-            <div class="inv-top">
-              <b style="color:${r.color}">${esc(it.name)}</b>
-              <span class="inv-qty">x${S.items[it.id]}</span>
-            </div>
-            <div class="inv-desc">${esc(it.desc)}</div>
-            <div class="inv-acts"><button class="btn btn-sec btn-xs" data-action="use-item" data-arg="${it.id}">Sử Dụng</button></div>
-          </div>`;
-        }).join("") : `<div class="empty-hint">Túi đan hiện đang trống. Hãy khám phá Kỳ Ngộ hoặc Đấu Giá Hội.</div>`}
       `;
+      if(bagSub === "bag"){
+        body = subBar + `
+          <div class="bag-tools">
+            <button class="btn btn-sec btn-sm" data-action="refine-pills">Luyện 2 Đan Thừa → Tinh Hoa Tu Sửa</button>
+          </div>
+          ${owned.length ? owned.map(it => {
+            const r = TTTK.RARITY[it.rarity];
+            return `<div class="inv-card" style="border-left:3px solid ${r.color}">
+              <div class="inv-top">
+                <b style="color:${r.color}">${esc(it.name)}</b>
+                <span class="inv-qty">x${S.items[it.id]}</span>
+              </div>
+              <div class="inv-desc">${esc(it.desc)}</div>
+              <div class="inv-acts"><button class="btn btn-sec btn-xs" data-action="use-item" data-arg="${it.id}">Sử Dụng</button></div>
+            </div>`;
+          }).join("") : `<div class="empty-hint">Túi đan hiện đang trống. Hãy khám phá Kỳ Ngộ hoặc tự Luyện Đan.</div>`}
+        `;
+      } else {
+        const sc = S.sect ? TTTK.getById(TTTK.SECTS, S.sect.id) : null;
+        const sectBonus = (sc && sc.alchemyBonus) || 0;
+        const nt = E.getEffectiveStat("ngo_tinh");
+        body = subBar + `
+          <div class="empty-hint" style="margin-bottom:4px">Nguyên liệu hiện có: <b>🌿 ${herbs} Linh Thảo</b> • <b>⛏ ${ores} Tinh Thiết</b> (dùng cường hóa Pháp Bảo). Thành công có tỷ lệ ra <b>Cực Phẩm x2</b>!</div>
+          ${TTTK.ALCHEMY_RECIPES.map(rc => {
+            const rate = Math.min(95, Math.round((rc.baseRate + (nt - 10) * 0.008 + sectBonus) * 100));
+            const can = herbs >= rc.herb && S.stones >= rc.stones;
+            return `<div class="inv-card">
+              <div class="inv-top"><b>🔥 ${esc(rc.name)}</b><span class="badge">Tỷ lệ ${rate}%</span></div>
+              <div class="inv-desc">${esc(rc.desc)}</div>
+              <div class="inv-acts"><button class="btn btn-primary btn-xs" data-action="craft-pill" data-arg="${rc.id}" ${can?"":"disabled"}>Khai Lò Luyện Đan</button></div>
+            </div>`;
+          }).join("")}
+        `;
+      }
     } else if(rightTab === "manuals"){
       const mIds = Object.keys(S.manuals);
       const sIds = Object.keys(S.skills || {});
@@ -696,20 +758,25 @@ TTTK.UI = (function(){
         const cracked = eq.dura <= 30;
         const missing = 100 - eq.dura;
         const repairCost = Math.max(15, Math.round(missing * (0.5 + r.tier * 0.45) * E.getPriceMult()));
+        const enh = eq.enh || 0;
+        const oreCost = 1 + enh;
+        const enhCost = Math.round((70 + enh * 85) * E.getPriceMult());
+        const ores = (S.materials && S.materials.ore) || 0;
         return `<div class="inv-card active-card" style="border-left:3px solid ${r.color}">
           <div class="inv-top">
-            <b style="color:${r.color}">${esc(def.name)}</b>
+            <b style="color:${r.color}">${esc(def.name)}${enh ? ` (+${enh})` : ""}</b>
             <span class="badge">${label}</span>
           </div>
-          <div class="inv-desc">${esc(def.desc)}</div>
+          <div class="inv-desc">${esc(def.desc)}${enh ? ` <b>[Cường hóa +${enh*15}%]</b>` : ""}</div>
           <div class="dura-row">
             <span>Độ Bền: <b class="${cracked?"txt-danger":""}">${eq.dura}% ${cracked?"[Rạn Nứt -50%]":""}</b></span>
           </div>
           <div class="prog-bar sm"><div class="prog-fill ${cracked?"red":"green"}" style="width:${eq.dura}%"></div></div>
-          ${eq.dura < 100 ? `<div class="inv-acts">
-            <button class="btn btn-sec btn-xs" data-action="repair-stones" data-arg="${slot}">Tu Sửa (${repairCost} LT)</button>
-            <button class="btn btn-sec btn-xs" data-action="repair-item" data-arg="${slot}" ${(S.items.tinh_hoa||0)<1?"disabled":""}>Dùng Tinh Hoa (${S.items.tinh_hoa||0})</button>
-          </div>` : ""}
+          <div class="inv-acts">
+            ${enh < 5 ? `<button class="btn btn-gold btn-xs" data-action="enhance-art" data-arg="${slot}" ${(ores<oreCost||S.stones<enhCost)?"disabled":""}>⚒ Cường Hóa +${enh+1} (⛏${oreCost}, ${enhCost} LT)</button>` : `<span class="tag-active">★ Cường Hóa Tối Đa</span>`}
+            ${eq.dura < 100 ? `<button class="btn btn-sec btn-xs" data-action="repair-stones" data-arg="${slot}">Tu Sửa (${repairCost} LT)</button>
+            <button class="btn btn-sec btn-xs" data-action="repair-item" data-arg="${slot}" ${(S.items.tinh_hoa||0)<1?"disabled":""}>Tinh Hoa (${S.items.tinh_hoa||0})</button>` : ""}
+          </div>
         </div>`;
       };
       body = `
@@ -731,26 +798,106 @@ TTTK.UI = (function(){
         }).join("") : `<div class="empty-hint">Chưa có Pháp Bảo dự bị trong kho.</div>`}
       `;
     } else {
-      const allies = S.relations.filter(r => r.type === "ally");
-      const nemeses = S.relations.filter(r => r.type === "nemesis");
-      body = `
-        ${S.disciple ? `
-          <div class="inv-card active-card">
-            <div class="inv-top"><b>Đồ Đệ: ${esc(S.disciple.name)}</b><span class="badge">Hồi ${S.disciple.stage}/3</span></div>
-            <div class="inv-desc">${S.disciple.stage===1?"Đang tu hành tại động phủ.":(S.disciple.stage===2?"Đang xuống núi lịch luyện tìm cơ duyên.":"Nhân quả sư đồ đã thành hình.")}</div>
-          </div>
-        ` : ""}
-        <div class="sub-sec-title">Ân Nhân (${allies.length})</div>
-        ${allies.length ? allies.map(r => `<div class="inv-card" style="border-left:3px solid #2d6a4f">
-          <div class="inv-top"><b>${esc(r.name)}</b><small>${TTTK.REALMS[r.realm].name}</small></div>
-          <div class="inv-desc">${esc(r.note)}</div>
-        </div>`).join("") : `<div class="empty-hint">Chưa kết giao Ân Nhân nào.</div>`}
-        <div class="sub-sec-title" style="margin-top:10px">Túc Địch (${nemeses.length})</div>
-        ${nemeses.length ? nemeses.map(r => `<div class="inv-card" style="border-left:3px solid #b33a2b">
-          <div class="inv-top"><b class="txt-danger">${esc(r.name)}</b><small>${TTTK.REALMS[r.realm].name}</small></div>
-          <div class="inv-desc">${esc(r.note)}</div>
-        </div>`).join("") : `<div class="empty-hint">Chưa kết thù Túc Địch nào.</div>`}
+      const subBar = `
+        <div class="tk-sub-bar">
+          <button class="btn-chip ${relSub==="sect"?"active":""}" data-action="rel-sub" data-arg="sect">🏛 Tông Môn</button>
+          <button class="btn-chip ${relSub==="relations"?"active":""}" data-action="rel-sub" data-arg="relations">Ân Oán (${S.relations.length})</button>
+          <button class="btn-chip ${relSub==="prodigy"?"active":""}" data-action="rel-sub" data-arg="prodigy">🏆 Thiên Kiêu</button>
+        </div>
       `;
+      if(relSub === "sect"){
+        if(!S.sect){
+          body = subBar + (S.realm < 1
+            ? `<div class="empty-hint">Đạt cảnh giới <b>Luyện Khí</b> trở lên có thể bái nhập 1 trong 5 Đại Tông Môn (hoặc Khai Tông Lập Phái ở Hóa Thần+).</div>`
+            : `<div class="empty-hint" style="margin-bottom:4px">Chọn 1 Tông Môn để bái nhập (nhận buff vĩnh viễn, bổng lộc hàng năm & nhiệm vụ đổi bảo vật):</div>` +
+              TTTK.SECTS.map(sc => {
+                const r = TTTK.RARITY[sc.rarity];
+                return `<div class="inv-card" style="border-left:3px solid ${r.color}">
+                  <div class="inv-top"><b style="color:${r.color}">🏛 ${esc(sc.name)}</b>${renderElemBadge(sc.elem)}</div>
+                  <div class="inv-desc">${esc(sc.desc)}</div>
+                  <div class="inv-acts"><button class="btn btn-primary btn-xs" data-action="join-sect" data-arg="${sc.id}">Bái Nhập Tông Môn</button></div>
+                </div>`;
+              }).join(""));
+        } else {
+          const sc = TTTK.getById(TTTK.SECTS, S.sect.id);
+          const rk = TTTK.SECT_RANKS[S.sect.rank || 0];
+          const nextRk = TTTK.SECT_RANKS[(S.sect.rank || 0) + 1];
+          const wait = Math.max(0, (S.sect.lastMissionYear || 0) + 3 - S.year);
+          body = subBar + `
+            <div class="inv-card active-card">
+              <div class="inv-top"><b>🏛 ${esc(S.sect.foundedName || (sc ? sc.name : "Tông Môn"))}</b><span class="badge">${esc(rk.name)}</span></div>
+              <div class="inv-desc">${esc(sc ? sc.desc : "")}</div>
+              <div class="kv-grid" style="margin-top:6px">
+                <div class="kv"><span>Cống Hiến</span><b>${S.sect.contrib}</b></div>
+                <div class="kv"><span>Bổng Lộc</span><b>+${rk.salary} LT/năm</b></div>
+              </div>
+              <div class="inv-acts">
+                <button class="btn btn-primary btn-xs" data-action="sect-mission" ${wait>0?"disabled":""}>${wait>0?`Nhiệm Vụ (chờ ${wait} năm)`:"✦ Làm Nhiệm Vụ Tông Môn"}</button>
+                ${nextRk ? `<button class="btn btn-gold btn-xs" data-action="sect-promote" ${(S.realm<nextRk.minRealm||S.sect.contrib<nextRk.needContrib)?"disabled":""}>Thăng ${esc(nextRk.name)} (${nextRk.needContrib} CH)</button>` : ""}
+                ${(S.realm >= 5 && !S.sect.foundedName) ? `<button class="btn btn-danger-outline btn-xs" data-action="found-sect" ${S.stones<600?"disabled":""}>👑 Khai Tông Lập Phái (600 LT)</button>` : ""}
+              </div>
+            </div>
+            <div class="sub-sec-title" style="margin-top:6px">Tàng Bảo Các Tông Môn (Đổi Cống Hiến)</div>
+            <div class="inv-card">
+              <div class="inv-acts" style="margin-top:0">
+                <button class="btn btn-sec btn-xs" data-action="sect-buy" data-arg="herb" ${S.sect.contrib<40?"disabled":""}>🌿 3 Linh Thảo (40 CH)</button>
+                <button class="btn btn-sec btn-xs" data-action="sect-buy" data-arg="ore" ${S.sect.contrib<50?"disabled":""}>⛏ 2 Tinh Thiết (50 CH)</button>
+                <button class="btn btn-sec btn-xs" data-action="sect-buy" data-arg="tea" ${S.sect.contrib<90?"disabled":""}>🍵 Ngộ Đạo Trà (90 CH)</button>
+                <button class="btn btn-gold btn-xs" data-action="sect-buy" data-arg="manual" ${S.sect.contrib<180?"disabled":""}>📜 Đổi Công Pháp Tông Môn (180 CH)</button>
+              </div>
+            </div>
+          `;
+        }
+      } else if(relSub === "prodigy"){
+        const myPow = E.getCombatPower();
+        const board = (S.prodigies || []).map(p => Object.assign({}, p, { isMe: false }));
+        board.push({ id:"me", name:S.name + " (Ngươi)", realm:S.realm, power:myPow, isMe:true });
+        board.sort((a, b) => (b.realm - a.realm) || (b.power - a.power));
+        body = subBar + `
+          <div class="empty-hint" style="margin-bottom:4px">Các Thiên Kiêu cùng thời đại tự tu luyện & đột phá song song. Gửi chiến thư Khiêu Chiến để tranh danh đoạt bảo!</div>
+          ${board.map((p, idx) => {
+            const wait = p.isMe ? 0 : Math.max(0, (p.lastChallenged || 0) + 5 - S.year);
+            return `<div class="inv-card ${p.isMe?"active-card":""}">
+              <div class="inv-top">
+                <b>#${idx+1} ${esc(p.name)}</b>
+                <span class="badge">${TTTK.REALMS[p.realm].name} • CL ${p.power}</span>
+              </div>
+              ${p.isMe ? "" : `<div class="inv-acts"><button class="btn btn-danger-outline btn-xs" data-action="challenge-prodigy" data-arg="${esc(p.id)}" ${wait>0?"disabled":""}>${wait>0?`Hồi chiêu (${wait} năm)`:"⚔ Khiêu Chiến Luận Kiếm"}</button></div>`}
+            </div>`;
+          }).join("")}
+        `;
+      } else {
+        const allies = S.relations.filter(r => r.type === "ally");
+        const nemeses = S.relations.filter(r => r.type === "nemesis");
+        const dualWait = S.partner ? Math.max(0, (S.partner.lastDualYear || 0) + 3 - S.year) : 0;
+        body = subBar + `
+          ${S.partner ? `
+            <div class="inv-card active-card" style="border-left:3px solid var(--accent)">
+              <div class="inv-top"><b>💕 Đạo Lữ: ${esc(S.partner.name)}</b><span class="badge">Song Tu</span></div>
+              <div class="inv-desc">+15% Tu Vi, +3% Đột Phá, +10% Lĩnh Ngộ & Kháng Thương.</div>
+              <div class="inv-acts"><button class="btn btn-primary btn-xs" data-action="dual-cultivate" ${dualWait>0?"disabled":""}>${dualWait>0?`Song Tu (chờ ${dualWait} năm)`:"💕 Song Tu (+Tu Vi & Hồi Phục)"}</button></div>
+            </div>
+          ` : ""}
+          ${S.disciple ? `
+            <div class="inv-card active-card">
+              <div class="inv-top"><b>Đồ Đệ: ${esc(S.disciple.name)}</b><span class="badge">Hồi ${S.disciple.stage}/3</span></div>
+              <div class="inv-desc">${S.disciple.stage===1?"Đang tu hành tại động phủ.":(S.disciple.stage===2?"Đang xuống núi lịch luyện tìm cơ duyên.":"Nhân quả sư đồ đã thành hình.")}</div>
+            </div>
+          ` : ""}
+          <div class="sub-sec-title">Ân Nhân (${allies.length})</div>
+          ${allies.length ? allies.map(r => `<div class="inv-card" style="border-left:3px solid #2d6a4f">
+            <div class="inv-top"><b>${esc(r.name)}</b><small>${TTTK.REALMS[r.realm].name}</small></div>
+            <div class="inv-desc">${esc(r.note)}</div>
+            ${(!S.partner && !S.vows.includes("thien_sat")) ? `<div class="inv-acts"><button class="btn btn-sec btn-xs" data-action="bond-partner" data-arg="${esc(r.id)}">💕 Kết Duyên Đạo Lữ</button></div>` : ""}
+          </div>`).join("") : `<div class="empty-hint">Chưa kết giao Ân Nhân nào.</div>`}
+          <div class="sub-sec-title" style="margin-top:10px">Túc Địch (${nemeses.length})</div>
+          ${nemeses.length ? nemeses.map(r => `<div class="inv-card" style="border-left:3px solid #b33a2b">
+            <div class="inv-top"><b class="txt-danger">${esc(r.name)}</b><small>${TTTK.REALMS[r.realm].name}</small></div>
+            <div class="inv-desc">${esc(r.note)}</div>
+            <div class="inv-acts"><button class="btn btn-danger-outline btn-xs" data-action="challenge-nemesis" data-arg="${esc(r.id)}">⚔ Khiêu Chiến Trừ Họa</button></div>
+          </div>`).join("") : `<div class="empty-hint">Chưa kết thù Túc Địch nào.</div>`}
+        `;
+      }
     }
 
     document.getElementById("rightPanel").innerHTML = tabsHtml + `<div class="rtab-body">${body}</div>`;
@@ -769,9 +916,35 @@ TTTK.UI = (function(){
 
     if(M.type === "tribulation"){
       host.innerHTML = `
-        <div class="modal-box">
+        <div class="modal-box trib-modal-box">
           <div class="modal-head"><h3>⚡ ${M.isLoose ? `Tán Tiên Chi Kiếp (${S.looseTribCount+1}/9)` : "Thiên Lôi Đại Kiếp"} — Đạo ${M.wave}/${M.total}</h3></div>
           <div class="modal-body">
+            <div class="trib-visual ${M.lastStrike ? "trib-flash" : ""}">
+              <svg class="trib-svg" viewBox="0 0 360 120" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <radialGradient id="skyGlow" cx="50%" cy="20%" r="70%">
+                    <stop offset="0%" stop-color="#4c1d95" stop-opacity="0.85"/>
+                    <stop offset="100%" stop-color="#0f0b14" stop-opacity="1"/>
+                  </radialGradient>
+                  <radialGradient id="auraGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.75"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <rect width="360" height="120" fill="url(#skyGlow)"/>
+                <ellipse cx="90" cy="22" rx="85" ry="24" fill="#1f1630" opacity="0.9"/>
+                <ellipse cx="195" cy="18" rx="95" ry="26" fill="#271a3d" opacity="0.95"/>
+                <ellipse cx="290" cy="24" rx="80" ry="22" fill="#1a1228" opacity="0.9"/>
+                <polyline class="bolt bolt-main" points="180,14 166,46 186,52 170,88 182,102" fill="none" stroke="#e9d5ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <polyline class="bolt bolt-glow" points="180,14 166,46 186,52 170,88 182,102" fill="none" stroke="#a855f7" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
+                <polyline class="bolt bolt-side" points="118,22 108,48 122,56 112,78" fill="none" stroke="#c084fc" stroke-width="1.8" opacity="0.7"/>
+                <polyline class="bolt bolt-side" points="248,20 260,44 246,54 256,76" fill="none" stroke="#fcd34d" stroke-width="1.8" opacity="0.65"/>
+                <circle cx="180" cy="100" r="26" fill="url(#auraGlow)"/>
+                <circle cx="180" cy="94" r="6" fill="#fef3c7"/>
+                <path d="M168,112 Q180,98 192,112 Z" fill="#fde68a" opacity="0.9"/>
+              </svg>
+              <div class="trib-vis-caption">Đạo Lôi ${M.wave}/${M.total} • Thiên Uy Giáng Thế</div>
+            </div>
             <div class="prog-wrap">
               <div class="prog-label"><span>Nguyên Khí Hộ Thân</span><span>${M.hp}%</span></div>
               <div class="prog-bar"><div class="prog-fill ${M.hp<35?"red":"green"}" style="width:${M.hp}%"></div></div>
@@ -812,6 +985,31 @@ TTTK.UI = (function(){
           </div>
         </div>
       `;
+    } else if(M.type === "combat"){
+      const sk = TTTK.getById(TTTK.SKILLS, S.activeSkill);
+      host.innerHTML = `
+        <div class="modal-box">
+          <div class="modal-head"><h3>⚔ ĐẤU PHÁP TƯƠNG TÁC — Hiệp ${M.round}/${M.maxRounds}</h3></div>
+          <div class="modal-body">
+            <div class="kv-grid" style="margin-bottom:8px">
+              <div class="kv"><span>Ngươi</span><b>${M.playerHp}% HP</b></div>
+              <div class="kv"><span>${esc(M.foeName)}</span><b class="txt-danger">${M.foeHp}% HP</b></div>
+            </div>
+            <div class="trib-log">${M.log.slice(-5).map(l => `<div>• ${esc(l)}</div>`).join("")}</div>
+            <div class="trib-choices">
+              <button class="ev-choice-btn" data-action="combat-tactic" data-arg="skill">
+                <span class="ev-lbl"><b>⚔ Tung Võ Kỹ (${esc(sk ? sk.name : "Võ Kỹ")})</b> — Sát thương cao, có cơ hội Bạo Kích.</span>
+              </button>
+              <button class="ev-choice-btn" data-action="combat-tactic" data-arg="guard">
+                <span class="ev-lbl"><b>🛡 Ngự Pháp Bảo</b> — Giảm mạnh sát thương nhận vào (hao nhẹ độ bền Pháp Bảo).</span>
+              </button>
+              <button class="ev-choice-btn" data-action="combat-tactic" data-arg="burst">
+                <span class="ev-lbl"><b>🔥 Thiêu Đốt Linh Lực</b> — Tiêu hao 8% Tu Vi tung đòn tất sát dồn sát thương cực lớn!</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
     } else if(M.type === "ending"){
       const luck = E.getLuckSummary();
       host.innerHTML = `
@@ -829,6 +1027,7 @@ TTTK.UI = (function(){
             <div class="end-actions">
               <button class="btn btn-sec" data-action="copy-chronicle">📋 Sao Chép Biên Niên Sử</button>
               <button class="btn btn-sec" data-action="copy-seed">🔑 Sao Chép Seed (${esc(S.seed)})</button>
+              ${(M.isGrand && E.getMeta().rpUnlocks && E.getMeta().rpUnlocks.rp_endless) ? `<button class="btn btn-gold" data-action="continue-endless">∞ Tiếp Tục Vô Tận Tiên Đồ</button>` : ""}
               <button class="btn btn-primary" data-action="back-to-start">✦ Tái Nhập Luân Hồi Điện</button>
             </div>
           </div>
@@ -856,10 +1055,16 @@ TTTK.UI = (function(){
         if(codexSearch && !t.name.toLowerCase().includes(codexSearch.toLowerCase()) && !t.desc.toLowerCase().includes(codexSearch.toLowerCase())) return false;
         return true;
       });
+      const seenM = meta.seenManuals || { m_dan_khi: true };
+      const seenS = meta.seenSkills || { s_co_so_quyen: true };
+      const seenA = meta.seenArtifacts || {};
       body = `
         <div class="codex-tabs">
-          <button class="btn-chip ${codexSub==="talents"?"active":""}" data-action="codex-sub" data-arg="talents">64 Thiên Phú</button>
-          <button class="btn-chip ${codexSub==="fusions"?"active":""}" data-action="codex-sub" data-arg="fusions">8 Cộng Hưởng Biến Dị Đỏ (${Object.keys(meta.discoveredFusions||{}).length}/8)</button>
+          <button class="btn-chip ${codexSub==="talents"?"active":""}" data-action="codex-sub" data-arg="talents">Thiên Phú (${Object.keys(meta.seenTalents||{}).length}/64)</button>
+          <button class="btn-chip ${codexSub==="fusions"?"active":""}" data-action="codex-sub" data-arg="fusions">Cộng Hưởng (${Object.keys(meta.discoveredFusions||{}).length}/8)</button>
+          <button class="btn-chip ${codexSub==="manuals"?"active":""}" data-action="codex-sub" data-arg="manuals">Công Pháp (${Object.keys(seenM).length}/${TTTK.MANUALS.length})</button>
+          <button class="btn-chip ${codexSub==="skills"?"active":""}" data-action="codex-sub" data-arg="skills">Võ Kỹ (${Object.keys(seenS).length}/${TTTK.SKILLS.length})</button>
+          <button class="btn-chip ${codexSub==="artifacts"?"active":""}" data-action="codex-sub" data-arg="artifacts">Pháp Bảo (${Object.keys(seenA).length}/${TTTK.ARTIFACTS.length})</button>
         </div>
         ${codexSub === "talents" ? `
           <input type="text" id="codexSearchInp" class="text-input" value="${esc(codexSearch)}" placeholder="Tìm nhanh tên hoặc hiệu ứng thiên phú...">
@@ -884,13 +1089,46 @@ TTTK.UI = (function(){
               </div>`;
             }).join("")}
           </div>
-        ` : `
+        ` : codexSub === "fusions" ? `
           <div class="codex-grid">
             ${TTTK.TALENT_FUSIONS.map(f => {
               const seen = !!(meta.discoveredFusions && meta.discoveredFusions[f.id]);
               return `<div class="codex-item" style="border-left:3px solid #b33a2b">
                 <div class="ci-top"><b style="color:#b33a2b">★ ${esc(f.name)}</b>${seen?`<span class="seen-tag">Đã Kích Hoạt</span>`:""}</div>
                 <div class="ci-desc">${esc(f.desc)}</div>
+              </div>`;
+            }).join("")}
+          </div>
+        ` : codexSub === "manuals" ? `
+          <div class="codex-grid">
+            ${TTTK.MANUALS.map(m => {
+              const r = TTTK.RARITY[m.rarity];
+              const seen = !!seenM[m.id];
+              return `<div class="codex-item" style="border-left:3px solid ${r.color};background:${r.bg}">
+                <div class="ci-top"><b style="color:${r.color}">${esc(m.name)}</b><span>${seen?`<span class="seen-tag">Đã Sở Hữu</span>`:""} ${renderElemBadge(m.elem)}</span></div>
+                <div class="ci-desc">+${Math.round(m.tuviPct*100)}% Tu Vi, +${Math.round(m.btPct*100)}% Đột Phá • ${esc(m.passive)}</div>
+              </div>`;
+            }).join("")}
+          </div>
+        ` : codexSub === "skills" ? `
+          <div class="codex-grid">
+            ${TTTK.SKILLS.map(sk => {
+              const r = TTTK.RARITY[sk.rarity];
+              const seen = !!seenS[sk.id];
+              return `<div class="codex-item" style="border-left:3px solid ${r.color};background:${r.bg}">
+                <div class="ci-top"><b style="color:${r.color}">${esc(sk.name)}</b><span>${seen?`<span class="seen-tag">Đã Sở Hữu</span>`:""} ${renderElemBadge(sk.elem)}</span></div>
+                <div class="ci-desc">+${sk.combat} Chiến Lực • ${esc(sk.passive)}</div>
+              </div>`;
+            }).join("")}
+          </div>
+        ` : `
+          <div class="codex-grid">
+            ${TTTK.ARTIFACTS.map(a => {
+              const r = TTTK.RARITY[a.rarity];
+              const seen = !!seenA[a.id];
+              return `<div class="codex-item" style="border-left:3px solid ${r.color};background:${r.bg}">
+                <div class="ci-top"><b style="color:${r.color}">${esc(a.name)}</b><span>${seen?`<span class="seen-tag">Đã Sở Hữu</span>`:""} <small>${a.slot==="defense"?"Hộ Thân":"Tu Luyện"}</small></span></div>
+                <div class="ci-desc">${esc(a.desc)}</div>
               </div>`;
             }).join("")}
           </div>
@@ -983,6 +1221,55 @@ TTTK.UI = (function(){
           <button class="btn btn-danger" data-action="confirm-suicide">☠ Xác Nhận Binh Giải</button>
         </div>
       `;
+    } else if(openModal === "rpShop"){
+      title = `🛒 Cửa Hàng Luân Hồi (Hiện có: ${meta.rp} RP)`;
+      const unlocks = meta.rpUnlocks || {};
+      body = `
+        <p class="inv-desc" style="margin-top:0">Tiêu Điểm Luân Hồi (RP) để mở khóa đặc quyền vĩnh viễn cho mọi kiếp sau (không làm mất điểm thưởng khởi đầu đã đạt).</p>
+        ${TTTK.RP_SHOP.map(pk => {
+          const owned = !!unlocks[pk.id];
+          return `<div class="inv-card ${owned?"active-card":""}">
+            <div class="inv-top"><b>${esc(pk.name)}</b><span class="badge">${owned ? "★ Đã Mở Khóa" : `${pk.cost} RP`}</span></div>
+            <div class="inv-desc">${esc(pk.desc)}</div>
+            <div class="inv-acts">
+              ${owned ? `<span class="tag-active">Đã kích hoạt vĩnh viễn</span>` : `<button class="btn btn-gold btn-xs" data-action="buy-rp-perk" data-arg="${pk.id}" ${meta.rp < pk.cost ? "disabled" : ""}>Mở Khóa (${pk.cost} RP)</button>`}
+            </div>
+          </div>`;
+        }).join("")}
+      `;
+    } else if(openModal === "world" && S){
+      title = "🗺 Bản Đồ Ngũ Vực & Động Phủ Tu Hành";
+      const travelCost = Math.round((25 + S.realm * 15) * E.getPriceMult());
+      const ab = S.abode || { field: 0, furnace: 0, array: 0 };
+      body = `
+        <div class="guide-sec">
+          <h4>1. Bản Đồ Ngũ Vực (Phí di chuyển: ${travelCost} LT)</h4>
+          <div class="codex-grid">
+            ${TTTK.REGIONS.map(rg => {
+              const here = S.regionId === rg.id;
+              return `<div class="inv-card ${here?"active-card":""}" style="border-left:3px solid ${rg.color}">
+                <div class="inv-top"><b style="color:${rg.color}">${esc(rg.name)}</b>${here?`<span class="seen-tag">Đang Ở Đây</span>`:""}</div>
+                <div class="inv-desc">${esc(rg.desc)}</div>
+                ${here ? "" : `<div class="inv-acts"><button class="btn btn-primary btn-xs" data-action="travel-region" data-arg="${rg.id}" ${S.stones<travelCost?"disabled":""}>Di Chuyển (${travelCost} LT)</button></div>`}
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
+        <div class="guide-sec">
+          <h4>2. Nâng Cấp Động Phủ (Linh Thạch hiện có: 💎 ${S.stones} LT)</h4>
+          ${TTTK.ABODE_UPGRADES.map(u => {
+            const lv = ab[u.id] || 0;
+            const cost = Math.round((u.baseCost + lv * u.costStep) * E.getPriceMult());
+            return `<div class="inv-card" style="margin-bottom:6px">
+              <div class="inv-top"><b>${u.icon} ${esc(u.name)}</b><span class="badge">Cấp ${lv}/${u.maxLv}</span></div>
+              <div class="inv-desc">${esc(u.desc)}</div>
+              <div class="inv-acts">
+                ${lv >= u.maxLv ? `<span class="tag-active">★ Đã Đạt Cấp Tối Đa</span>` : `<button class="btn btn-gold btn-xs" data-action="upgrade-abode" data-arg="${u.id}" ${S.stones<cost?"disabled":""}>Nâng Cấp Cấp ${lv+1} (${cost} LT)</button>`}
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      `;
     }
 
     host.innerHTML = `
@@ -1017,6 +1304,11 @@ TTTK.UI = (function(){
         <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="tombs">🪦 Cổ Mộ</button>
         <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="history">⏳ Tiền Kiếp</button>
         <button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="save">💾 Sao Lưu</button>
+        <button class="btn btn-gold btn-sm" data-action="open-modal" data-arg="rpShop">🛒 Shop RP</button>
+        ${(S && !S.dead) ? `<button class="btn btn-sec btn-sm" data-action="open-modal" data-arg="world">🗺 Ngũ Vực</button>` : ""}
+        <button class="btn btn-sec btn-sm" data-action="toggle-haptic">${(E.getMeta().settings && E.getMeta().settings.haptic === false) ? "🔕 Rung: Tắt" : "📳 Rung: Bật"}</button>
+        <button class="btn btn-sec btn-sm" data-action="toggle-bgm">${(E.getMeta().settings && E.getMeta().settings.bgm === false) ? "🔇 Nhạc: Tắt" : "🎵 Nhạc: Bật"}</button>
+        <button class="btn btn-sec btn-sm" data-action="toggle-sfx">${(E.getMeta().settings && E.getMeta().settings.sfx === false) ? "🔇 Âm: Tắt" : "🔊 Âm: Bật"}</button>
         ${(S && !S.dead) ? `<button class="btn btn-danger-outline btn-sm" data-action="open-modal" data-arg="suicide">☠ Binh Giải</button>` : ""}
       </div>
     `;
@@ -1207,6 +1499,51 @@ TTTK.UI = (function(){
         case "sell-art": E.sellArtifact(arg); break;
         case "repair-stones": E.repairEquipped(arg, false); break;
         case "repair-item": E.repairEquipped(arg, true); break;
+        case "bag-sub": bagSub = arg; render(); break;
+        case "rel-sub": relSub = arg; render(); break;
+        case "craft-pill": E.craftPill(arg); break;
+        case "enhance-art": E.enhanceArtifact(arg); break;
+        case "join-sect": E.joinSect(arg); break;
+        case "sect-mission": E.doSectMission(); break;
+        case "sect-promote": E.promoteSectRank(); break;
+        case "found-sect": E.foundOwnSect(); break;
+        case "sect-buy": E.buySectReward(arg); break;
+        case "toggle-haptic": {
+          const cur = !(meta.settings && meta.settings.haptic === false);
+          E.setSetting("haptic", !cur);
+          toast(!cur ? "Đã bật rung phản hồi (Haptic)" : "Đã tắt rung phản hồi");
+          break;
+        }
+        case "toggle-bgm": {
+          const cur = !(meta.settings && meta.settings.bgm === false);
+          E.setSetting("bgm", !cur);
+          if(TTTK.Audio){
+            TTTK.Audio.syncSettings(E.getMeta().settings);
+            if(!cur) TTTK.Audio.startBgm(); else TTTK.Audio.stopBgm();
+          }
+          toast(!cur ? "Đã bật nhạc nền Cổ Phong" : "Đã tắt nhạc nền");
+          break;
+        }
+        case "toggle-sfx": {
+          const cur = !(meta.settings && meta.settings.sfx === false);
+          E.setSetting("sfx", !cur);
+          if(TTTK.Audio) TTTK.Audio.syncSettings(E.getMeta().settings);
+          toast(!cur ? "Đã bật hiệu ứng âm thanh" : "Đã tắt hiệu ứng âm thanh");
+          break;
+        }
+        case "combat-tactic": E.chooseCombatTactic(arg); break;
+        case "challenge-nemesis": E.challengeNemesis(arg); break;
+        case "bond-partner": E.bondPartner(arg); break;
+        case "dual-cultivate": E.dualCultivate(); break;
+        case "continue-endless": E.continueEndless(); break;
+        case "buy-rp-perk": {
+          const res = E.buyRpPerk(arg);
+          toast(res.msg);
+          break;
+        }
+        case "travel-region": E.travelRegion(arg); break;
+        case "upgrade-abode": E.upgradeAbode(arg); break;
+        case "challenge-prodigy": E.challengeProdigy(arg); break;
 
         // Modals
         case "codex-sub": codexSub = arg; render(); break;

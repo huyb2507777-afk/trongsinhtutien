@@ -66,7 +66,107 @@ TTTK.REALMS = [
   { id:9, name:"Độ Kiếp",      need:150000,lifespan:14000,soft:170,hard:230,baseBt:0.26, trib:9,  stage:"thuong" }
 ];
 
-// 8 Loại Linh Căn
+// 3 Phẩm Đạo Cơ khi đột phá từ Luyện Khí -> Trúc Cơ
+TTTK.FOUNDATION_TIERS = {
+  thien: {
+    id: "thien", name: "Thiên Đạo Trúc Cơ", rarity: "red",
+    desc: "Cảm ứng thiên địa đại đạo đúc thành hoàn mỹ đạo cơ: +22% Tu Vi, +6% Đột Phá, +10% Kháng Lôi, +12% Thọ Nguyên, +15 Chiến Lực, +4 Soft/Hard Cap.",
+    mods: { tuviPct:0.22, btPct:0.06, tribRes:0.10, lifespanPct:0.12, combat:15, softBonus:4, hardBonus:4 }
+  },
+  dia: {
+    id: "dia", name: "Địa Đạo Trúc Cơ", rarity: "purple",
+    desc: "Dẫn địa mạch linh khí ngưng tụ đạo đài: +12% Tu Vi, +3% Đột Phá, +5% Kháng Lôi, +6% Thọ Nguyên, +8 Chiến Lực, +2 Soft/Hard Cap.",
+    mods: { tuviPct:0.12, btPct:0.03, tribRes:0.05, lifespanPct:0.06, combat:8, softBonus:2, hardBonus:2 }
+  },
+  nhan: {
+    id: "nhan", name: "Nhân Đạo Trúc Cơ", rarity: "green",
+    desc: "Đạo cơ bình ổn vững chắc: +5% Tu Vi, +1% Đột Phá, +3 Chiến Lực.",
+    mods: { tuviPct:0.05, btPct:0.01, combat:3 }
+  }
+};
+
+// 9 Phẩm Kim Đan (Nhất Phẩm tối thượng -> Cửu Phẩm) khi đột phá Trúc Cơ -> Kết Đan
+TTTK.GOLDEN_CORE_TIERS = {
+  1: { rank:1, name:"Nhất Phẩm Hỗn Độn Kim Đan", rarity:"red",    desc:"Vô thượng tiên đan: +26% Tu Vi, +8% Đột Phá, +12% Kháng Lôi, +20 Chiến Lực, +5 Soft/Hard Cap.", mods:{tuviPct:0.26,btPct:0.08,tribRes:0.12,combat:20,softBonus:5,hardBonus:5} },
+  2: { rank:2, name:"Nhị Phẩm Thiên Hoa Kim Đan", rarity:"orange", desc:"Thiên phẩm cực hạn: +20% Tu Vi, +6% Đột Phá, +9% Kháng Lôi, +15 Chiến Lực, +4 Soft/Hard Cap.",  mods:{tuviPct:0.20,btPct:0.06,tribRes:0.09,combat:15,softBonus:4,hardBonus:4} },
+  3: { rank:3, name:"Tam Phẩm Tử Khí Kim Đan",    rarity:"orange", desc:"Thượng đẳng kim đan: +16% Tu Vi, +5% Đột Phá, +7% Kháng Lôi, +12 Chiến Lực, +3 Soft/Hard Cap.", mods:{tuviPct:0.16,btPct:0.05,tribRes:0.07,combat:12,softBonus:3,hardBonus:3} },
+  4: { rank:4, name:"Tứ Phẩm Linh Quang Kim Đan", rarity:"purple", desc:"Địa phẩm kim đan: +13% Tu Vi, +4% Đột Phá, +5% Kháng Lôi, +9 Chiến Lực, +2 Soft/Hard Cap.",     mods:{tuviPct:0.13,btPct:0.04,tribRes:0.05,combat:9,softBonus:2,hardBonus:2} },
+  5: { rank:5, name:"Ngũ Phẩm Thanh Ngọc Kim Đan",rarity:"purple", desc:"Trung thượng kim đan: +10% Tu Vi, +3% Đột Phá, +4% Kháng Lôi, +7 Chiến Lực, +2 Soft Cap.",      mods:{tuviPct:0.10,btPct:0.03,tribRes:0.04,combat:7,softBonus:2} },
+  6: { rank:6, name:"Lục Phẩm Huyền Minh Kim Đan",rarity:"blue",   desc:"Huyền phẩm kim đan: +8% Tu Vi, +2% Đột Phá, +3% Kháng Lôi, +5 Chiến Lực, +1 Soft Cap.",         mods:{tuviPct:0.08,btPct:0.02,tribRes:0.03,combat:5,softBonus:1} },
+  7: { rank:7, name:"Thất Phẩm Thanh Phong Đan",  rarity:"blue",   desc:"Kim đan ổn định: +6% Tu Vi, +2% Đột Phá, +4 Chiến Lực.",                                        mods:{tuviPct:0.06,btPct:0.02,combat:4} },
+  8: { rank:8, name:"Bát Phẩm Phàm Linh Kim Đan", rarity:"green",  desc:"Kim đan bình thường: +4% Tu Vi, +1% Đột Phá, +2 Chiến Lực.",                                    mods:{tuviPct:0.04,btPct:0.01,combat:2} },
+  9: { rank:9, name:"Cửu Phẩm Tạp Văn Kim Đan",   rarity:"white",  desc:"Kim đan sơ thành: +2% Tu Vi.",                                                                  mods:{tuviPct:0.02} }
+};
+
+// 5 Nguyên Anh Dị Tượng (kích hoạt khi đột phá Kết Đan -> Nguyên Anh)
+TTTK.NASCENT_PHENOMENA = {
+  tien_vuong: { id:"tien_vuong", name:"Tiên Vương Lâm Cửu Thiên", rarity:"red",    desc:"Dị tượng Chí Tôn: +20% Tu Vi, +6% Đột Phá, +15 Chiến Lực, +4% Lệch Cát.", mods:{tuviPct:0.20,btPct:0.06,combat:15,luckBias:0.04} },
+  kiem_ha:    { id:"kiem_ha",    name:"Kiếm Khai Tinh Hà",        rarity:"orange", desc:"Dị tượng Kiếm Đạo: +15% Tu Vi, +28 Chiến Lực, +8% Cường Hành Xung Quan.", mods:{tuviPct:0.15,combat:28,forceBt:0.08} },
+  loi_tri:    { id:"loi_tri",    name:"Cửu Tiêu Lôi Trì",         rarity:"orange", desc:"Dị tượng Thiên Phạt: +15% Tu Vi, +18% Kháng Lôi, +18 Chiến Lực.",        mods:{tuviPct:0.15,tribRes:0.18,combat:18} },
+  thanh_lien: { id:"thanh_lien", name:"Vạn Cổ Thanh Liên",        rarity:"purple", desc:"Dị tượng Tạo Hóa: +16% Tu Vi, +20% Thọ Nguyên, +20% Kháng Thương.",      mods:{tuviPct:0.16,lifespanPct:0.20,injRes:0.20} },
+  am_duong:   { id:"am_duong",   name:"Thái Cực Âm Dương Đồ",     rarity:"purple", desc:"Dị tượng Huyền Đạo: +14% Tu Vi, +6% Đột Phá, +30% Lĩnh Ngộ Công Pháp.",  mods:{tuviPct:0.14,btPct:0.06,manualSpeed:0.30} }
+};
+
+// 5 Tông Môn & Cấp Bậc Tông Môn (Gia nhập từ Luyện Khí+)
+TTTK.SECTS = [
+  { id:"kiem_tong", name:"Thái Hư Kiếm Tông", rarity:"orange", elem:"kiem", desc:"Chuyên Kiếm Đạo & Sát Phạt: +12 Chiến Lực, +5% Cường Hành, dễ lĩnh ngộ kiếm quyết.", mods:{combat:12,forceBt:0.05,tuviPct:0.06} },
+  { id:"dan_tong",  name:"Cửu Đỉnh Đan Tông", rarity:"purple", elem:"hoa",  desc:"Chuyên Luyện Đan & Dược Đạo: +15% Tỷ lệ Luyện Đan, -20% Đan Độc, +15% Hiệu Quả Đan.", mods:{pillBoost:0.15,toxRes:0.20,tuviPct:0.05}, alchemyBonus:0.15 },
+  { id:"the_tong",  name:"Kim Cương Thể Tông",rarity:"blue",   elem:"tho",  desc:"Chuyên Luyện Thể & Kháng Kiếp: +12% Kháng Lôi, +18% Kháng Thương, +10% Thọ Nguyên.", mods:{tribRes:0.12,injRes:0.18,lifespanPct:0.10} },
+  { id:"ma_tong",   name:"U Minh Ma Tông",    rarity:"purple", elem:"ma",   desc:"Tu luyện bá đạo, đoạt tài nguyên mạnh: +16% Tu Vi, +15% Linh Thạch, +10 Chiến Lực.", mods:{tuviPct:0.16,stonePct:0.15,combat:10} },
+  { id:"tan_tu",    name:"Tán Tu Tiên Minh",  rarity:"green",  elem:"vo",   desc:"Tự do kết giao, thương hội rộng khắp: -12% Giá cả, +6% Kỳ Ngộ, +15% Lĩnh Ngộ.",     mods:{priceCut:0.12,eventBonus:0.06,manualSpeed:0.15} }
+];
+
+TTTK.SECT_RANKS = [
+  { lv:0, name:"Ngoại Môn Đệ Tử", needContrib:0,   minRealm:1, tuviBonus:0.00, salary:15 },
+  { lv:1, name:"Nội Môn Đệ Tử",   needContrib:120, minRealm:2, tuviBonus:0.05, salary:35 },
+  { lv:2, name:"Chân Truyền",     needContrib:320, minRealm:3, tuviBonus:0.10, salary:70 },
+  { lv:3, name:"Tông Môn Trưởng Lão", needContrib:700, minRealm:4, tuviBonus:0.16, salary:130 },
+  { lv:4, name:"Chưởng Môn / Tông Chủ", needContrib:1400, minRealm:5, tuviBonus:0.24, salary:240 }
+];
+
+// 6 Đan Phương Luyện Đan Chủ Động
+TTTK.ALCHEMY_RECIPES = [
+  { id:"rc_tulin",   itemId:"dan_tulin",   name:"Luyện Tụ Linh Đan",       herb:2, stones:20,  minRealm:0, baseRate:0.84, desc:"Cần 2 Linh Thảo + 20 LT." },
+  { id:"rc_thanh",   itemId:"dan_thanh",   name:"Luyện Thanh Tâm Giải Độc",herb:2, stones:35,  minRealm:0, baseRate:0.80, desc:"Cần 2 Linh Thảo + 35 LT." },
+  { id:"rc_trucco",  itemId:"dan_trucco",  name:"Luyện Trúc Cơ Đan",       herb:3, stones:55,  minRealm:1, baseRate:0.74, desc:"Cần 3 Linh Thảo + 55 LT." },
+  { id:"rc_hoixuan", itemId:"dan_hoixuan", name:"Luyện Hồi Xuân Dưỡng Đạo",herb:3, stones:70,  minRealm:1, baseRate:0.74, desc:"Cần 3 Linh Thảo + 70 LT." },
+  { id:"rc_ketdan",  itemId:"dan_ketdan",  name:"Luyện Kết Kim Đan",       herb:5, stones:140, minRealm:2, baseRate:0.66, desc:"Cần 5 Linh Thảo + 140 LT." },
+  { id:"rc_nguyen",  itemId:"dan_nguyen",  name:"Luyện Hóa Anh Đan",       herb:7, stones:280, minRealm:3, baseRate:0.60, desc:"Cần 7 Linh Thảo + 280 LT." }
+];
+
+// Cửa Hàng Luân Hồi (Tiêu Điểm RP mở khóa đặc quyền vĩnh viễn)
+TTTK.RP_SHOP = [
+  { id:"rp_herb_start",  name:"Dược Viên Di Sản",          cost:120, desc:"Khởi đầu mỗi kiếp mới có thêm +4 Linh Thảo & +2 Tinh Thiết để sớm Luyện Đan / Cường Hóa." },
+  { id:"rp_tomb_rate",   name:"Tầm Mộ La Bàn",             cost:160, desc:"Tăng mạnh xác suất phát hiện Cổ Mộ Tiền Kiếp (từ 7% lên 18%)." },
+  { id:"rp_keep_manual", name:"Truyền Thừa Công Pháp",     cost:280, desc:"Tự động giữ lại Công Pháp Chủ Tu của kiếp trước mang sang kiếp sau." },
+  { id:"rp_keep_skill",  name:"Truyền Thừa Võ Kỹ",         cost:280, desc:"Tự động giữ lại Võ Kỹ Chủ Tu của kiếp trước mang sang kiếp sau." },
+  { id:"rp_endless",     name:"Vô Tận Tiên Đồ (Endgame)",  cost:400, desc:"Cho phép tiếp tục chu du tu luyện vô tận sau khi Phi Thăng Tiên Giới / Cửu Kiếp Tán Tiên." }
+];
+
+// 5 Vực Tu Tiên Giới (Bản Đồ Ngũ Vực v25.8)
+TTTK.REGIONS = [
+  { id:"trung_chau", name:"Trung Châu Thánh Vực", color:"#b8860b", desc:"Trung tâm phồn hoa: +8% Tu Vi, +4% Kỳ Ngộ, giá cả ổn định.", mods:{tuviPct:0.08, eventBonus:0.04}, herbRate:0.24, oreRate:0.16, ambushDelta:0.00 },
+  { id:"dong_hai",   name:"Đông Hải Quần Đảo",    color:"#275dad", desc:"Thương hội & Hải thú: +15% Linh Thạch, -8% Giá cả, dễ gặp kỳ ngộ biển.", mods:{stonePct:0.15, priceCut:0.08, eventBonus:0.05}, herbRate:0.20, oreRate:0.22, ambushDelta:0.02 },
+  { id:"nam_cuong",  name:"Nam Cương Vạn Dược",   color:"#2d6a4f", desc:"Thiên đường linh thảo: Tỷ lệ nhặt Linh Thảo x2 (48%/năm), +10% Kháng Độc.", mods:{toxRes:0.10}, herbRate:0.48, oreRate:0.12, ambushDelta:0.01 },
+  { id:"bac_mac",    name:"Bắc Mạc Huyền Thiết",  color:"#8c6239", desc:"Khoáng mạch phong phú: Tỷ lệ nhặt Tinh Thiết x2.5 (40%/năm), +8 Chiến Lực.", mods:{combat:8}, herbRate:0.14, oreRate:0.40, ambushDelta:0.02 },
+  { id:"ma_vuc",     name:"U Minh Ma Vực",        color:"#9b1c1c", desc:"Tu luyện hung mãnh: +24% Tu Vi, +12 Chiến Lực, nhưng +6% nguy cơ phục kích!", mods:{tuviPct:0.24, combat:12}, herbRate:0.22, oreRate:0.26, ambushDelta:0.06 }
+];
+
+// 3 Công Trình Động Phủ (Cấp 0 -> 5, chỗ tiêu Linh Thạch cuối game)
+TTTK.ABODE_UPGRADES = [
+  { id:"field",   name:"Linh Điền Dược Viên", icon:"🌿", maxLv:5, baseCost:120, costStep:140, desc:"Mỗi cấp tăng +12% xác suất tự thu hoạch Linh Thảo hàng năm (Cấp 5 chắc chắn +1 Linh Thảo/năm)." },
+  { id:"furnace", name:"Địa Hỏa Đan Phòng",   icon:"🔥", maxLv:5, baseCost:150, costStep:160, desc:"Mỗi cấp tăng +4% tỷ lệ Luyện Đan thành công & +5% tỷ lệ ra Đan Cực Phẩm x2." },
+  { id:"array",   name:"Hộ Sơn Đại Trận",     icon:"🛡", maxLv:5, baseCost:140, costStep:155, desc:"Mỗi cấp giảm 15% nguy cơ bị phục kích và tăng +4% Kháng Đạo Thương." }
+];
+
+// Danh sách tên NPC Thiên Kiêu cho Thiên Kiêu Bảng
+TTTK.PRODIGY_NAMES = [
+  "Diệp Cô Thành", "Tô Mộc Tuyết", "Mạc Vấn Thiên", "Lâm Động",
+  "Tiêu Viêm Quân", "Bạch Tiểu Thuần", "Hàn Lập Tôn", "Vương Lâm Đế",
+  "Sở Phong Thánh", "Tần Mục Thiên", "Ninh Khuyết", "Cố Trường Ca"
+];
+
+// 9 Loại Linh Căn
 TTTK.SPIRIT_ROOTS = [
   { id:"pham_thai",  name:"Phàm Thai Vô Căn",    rarity:"black",  weight:8,  tuviMult:0.68, btBonus:-0.05, stat:{can_cot:1}, desc:"Không có linh căn, tu hành gian nan nhưng dễ chạm kỳ ngộ nghịch thiên thể tu." },
   { id:"ngu_hanh",   name:"Ngũ Hành Tạp Căn",    rarity:"white",  weight:26, tuviMult:0.92, btBonus:0.00,  stat:{}, desc:"Ngũ hành đủ đầy nhưng tạp nham, tốc độ hấp thụ linh khí chậm chạp." },
@@ -75,6 +175,7 @@ TTTK.SPIRIT_ROOTS = [
   { id:"song_hanh",  name:"Song Hành Địa Căn",   rarity:"purple", weight:12, tuviMult:1.35, btBonus:0.05,  stat:{ngo_tinh:2,can_cot:2}, desc:"Nhị khí hòa hợp, trăm năm khó gặp một kỳ tài." },
   { id:"thien_linh", name:"Đơn Hệ Thiên Linh Căn",rarity:"orange",weight:7,  tuviMult:1.58, btBonus:0.08,  stat:{ngo_tinh:3,khi_van:2}, desc:"Thuần túy nhất mạch, Kim Đan trở xuống gần như không có bình cảnh." },
   { id:"di_bien",    name:"Biến Dị Lôi Kiếm Căn",rarity:"orange", weight:3.5,tuviMult:1.62, btBonus:0.06,  stat:{can_cot:3,tam_canh:2}, desc:"Linh căn dị biến mang sắc bén thiên phạt, chiến lực và kháng kiếp vượt trội." },
+  { id:"ngu_hanh_chan", name:"Ngũ Hành Chân Linh Căn", rarity:"red", weight:2.0, tuviMult:1.82, btBonus:0.10, stat:{can_cot:3,ngo_tinh:3,khi_van:3,tam_canh:3,co_duyen:3}, desc:"Kim Mộc Thủy Hỏa Thổ ngũ hành tương sinh viên mãn, hợp trọn 5 hệ ngũ hành, căn cơ vững như bàn thạch." },
   { id:"hon_don",    name:"Hỗn Độn Thái Sơ Căn", rarity:"red",    weight:1.5,tuviMult:1.95, btBonus:0.12,  stat:{can_cot:4,ngo_tinh:4,khi_van:3,co_duyen:3}, desc:"Vạn đạo quy nhất, linh khí tự tìm đến thân, thiên đạo vừa yêu vừa kỵ." }
 ];
 

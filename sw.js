@@ -1,10 +1,11 @@
-const CACHE_NAME = "tttk-v25-2-pwa";
+const CACHE_NAME = "tttk-v25-8-pwa";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./css/style.css",
   "./js/data.js",
+  "./js/audio.js",
   "./js/events.js",
   "./js/ceremony.js",
   "./js/engine.js",

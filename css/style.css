@@ -835,3 +835,55 @@ kbd {
   .top-menu-btn { display: inline-flex !important; min-width: 34px; }
   #btnFontCycle, #btnTheme { min-width: 34px; padding: 4px 7px; }
 }
+
+/* ============================================================
+   v25.7 ADDON: HÌNH ẢNH ĐỘ LÔI KIẾP (STORM + LIGHTNING SVG)
+   ============================================================ */
+.trib-visual {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #6b21a8;
+  margin-bottom: 10px;
+  background: #0f0b14;
+}
+.trib-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.trib-vis-caption {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-size: 0.76em;
+  font-weight: 700;
+  color: #e9d5ff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  letter-spacing: 0.4px;
+}
+.bolt-main, .bolt-glow {
+  animation: boltPulse 1.6s infinite;
+}
+.bolt-side {
+  animation: boltPulse 2.3s infinite 0.5s;
+}
+.trib-flash {
+  animation: tribFlashShake 0.45s ease;
+}
+@keyframes boltPulse {
+  0%, 100% { opacity: 0.25; }
+  45% { opacity: 0.95; }
+  55% { opacity: 0.35; }
+  65% { opacity: 1; }
+  80% { opacity: 0.2; }
+}
+@keyframes tribFlashShake {
+  0% { filter: brightness(2.0); transform: translateX(0); }
+  25% { filter: brightness(1.4); transform: translateX(-4px); }
+  50% { filter: brightness(1.7); transform: translateX(4px); }
+  75% { filter: brightness(1.1); transform: translateX(-2px); }
+  100% { filter: brightness(1); transform: translateX(0); }
+}

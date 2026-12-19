@@ -795,6 +795,77 @@ const CONTEXT_EVENTS = [
       }}
     ]
   },
+  // Kỳ Ngộ Tông Môn Đại Bỉ (tuần hoàn mỗi 35 năm)
+  { id:"ctx_sect_tourney", title:"Tông Môn Đại Bỉ — Luận Kiếm Tranh Phong", group:"context", cooldown:35, minRealm:1, maxRealm:9,
+    req: S => !!S.sect,
+    text:"Tông Môn mở Đại Bỉ mười năm một lần, đệ tử các phong tề tựu tranh đoạt thứ hạng và bảo vật ban thưởng!",
+    choices:[
+      {label:"Đăng đài tỷ thí tranh ngôi đầu bảng", tag:"Đại Bỉ", run(E,S){
+        if(E.rollLucky(0.58 + E.getCombatPower()*0.003, "Tông Môn Đại Bỉ")){
+          const ch = 80 + S.realm * 25;
+          const st = 120 + S.realm * 65;
+          S.sect.contrib += ch; E.addStones(st); E.addManualExp(110); E.addSkillExp(95);
+          return `Ngươi áp đảo quần hùng đoạt hạng Nhất! Nhận +${ch} Cống Hiến, +${st} LT & đại tăng Lĩnh Ngộ!`;
+        }
+        S.sect.contrib += 30; E.addInjury(8); E.addSkillExp(60);
+        return "Dừng bước ở bán kết, dính thương nhẹ nhưng vẫn nhận +30 Cống Hiến & +60 Lĩnh Ngộ Võ Kỹ.";
+      }},
+      {label:"Ngồi dưới đài quan chiến học hỏi chiêu thức", tag:"An Toàn", run(E,S){
+        E.addManualExp(70); E.addSkillExp(70); S.sect.contrib += 15;
+        return "Quan sát cao thủ tỷ thí giúp lĩnh ngộ Công Pháp & Võ Kỹ đều tăng (+15 Cống Hiến).";
+      }}
+    ]
+  },
+  // Kỳ Ngộ Ma Đạo Tập Kích Tông Môn (tuần hoàn mỗi 45 năm)
+  { id:"ctx_sect_raid", title:"Cường Địch Tập Kích Sơn Môn!", group:"context", cooldown:45, minRealm:2, maxRealm:9,
+    req: S => !!S.sect,
+    text:"Hộ sơn đại trận rung chuyển dữ dội — một nhóm cao thủ Ma Đạo đang vây công sơn môn, trưởng lão phát lệnh hiệu triệu toàn tông ứng chiến!",
+    choices:[
+      {label:"Xông lên tuyến đầu hộ tông diệt địch!", tag:"Đấu Pháp", run(E,S){
+        S.sect.contrib += 95 + S.realm * 20;
+        E.startCombat("Ma Đạo Tiên Phong", Math.min(9, S.realm + 1), null, "Hộ Tông Diệt Ma");
+        return "Ngươi dẫn đầu đệ tử xông ra nghênh chiến (+Cống Hiến lớn), bước vào Đấu Pháp trực diện!";
+      }},
+      {label:"Hỗ trợ tiếp tế đan dược & gia cố hộ sơn đại trận", tag:"Hậu Cần", run(E,S){
+        S.sect.contrib += 45; E.addStones(80 + S.realm * 30);
+        return "Đại trận đứng vững đẩy lui ma đạo! Ngươi nhận +45 Cống Hiến và thưởng Linh Thạch.";
+      }}
+    ]
+  },
+  // Kỳ Ngộ Cùng Đạo Lữ Khám Phá Bí Cảnh (tuần hoàn mỗi 38 năm)
+  { id:"ctx_partner_realm", title:"Cùng Đạo Lữ Khám Phá Cổ Bí Cảnh", group:"context", cooldown:38, minRealm:1, maxRealm:9,
+    req: S => !!S.partner,
+    text:"Đạo Lữ của ngươi phát hiện một tòa tiểu bí cảnh ẩn giấu sau thác nước, rủ ngươi đồng hành vào trong tìm kiếm cơ duyên.",
+    choices:[
+      {label:"Cùng Đạo Lữ song kiếm hợp bích tiến sâu vào lõi bí cảnh", tag:"Song Hành", run(E,S){
+        if(E.rollLucky(0.72 + E.getCombatPower()*0.002, "Bí Cảnh Đạo Lữ")){
+          const st = 150 + S.realm * 80;
+          E.addStones(st); E.gainTuvi(Math.round(E.realmNeed()*0.22));
+          S.materials.herb = (S.materials.herb || 0) + 2; S.materials.ore = (S.materials.ore || 0) + 1;
+          return `Hai người tâm ý tương thông phá giải cấm chế! Thu +${st} LT, +2 Linh Thảo, +1 Tinh Thiết & đại tăng Tu Vi!`;
+        }
+        E.addInjury(10); E.gainTuvi(Math.round(E.realmNeed()*0.10));
+        return "Gặp thú dữ trấn giữ, hai người yểm trợ nhau rút lui an toàn với chút thu hoạch.";
+      }},
+      {label:"Dạo bước ngắm cảnh, thu hái linh thảo ngoài rìa", tag:"Lãng Mạn", run(E,S){
+        S.materials.herb = (S.materials.herb || 0) + 3; E.addStat("tam_canh", 1);
+        return "Tâm tình thư thái bên Đạo Lữ (+1 Tâm Cảnh, +3 Linh Thảo).";
+      }}
+    ]
+  },
+  // Kỳ Ngộ Hộ Pháp Đạo Lữ Độ Kiếp (độc bản 1 lần)
+  { id:"ctx_partner_trib", title:"Hộ Pháp Đạo Lữ Độ Kiếp", group:"context", once:true, minRealm:2, maxRealm:9,
+    req: S => !!S.partner,
+    text:"Đạo Lữ của ngươi chạm tới bình cảnh đại đột phá, thiên kiếp sắp giáng xuống, cần ngươi bày trận hộ pháp ngăn kẻ gian quấy phá.",
+    choices:[
+      {label:"Toàn lực bày trận hộ pháp & chia sẻ linh lực", tag:"Hộ Pháp", run(E,S){
+        E.addStat("tam_canh", 2); E.addStat("khi_van", 2);
+        S.partner.realm = Math.min(9, (S.partner.realm || S.realm) + 1);
+        E.gainTuvi(Math.round(E.realmNeed()*0.18));
+        return `Đạo Lữ độ kiếp thành công! Nhân quả tương liên giúp ngươi cảm ngộ thiên kiếp (+2 Tâm Cảnh, +2 Khí Vận & Tu Vi tăng mạnh)!`;
+      }}
+    ]
+  },
   // Sự kiện khi có Thiên Phú Đỏ
   { id:"ctx_red_talent", title:"Thiên Địa Cảm Ứng — Dị Tượng Hàng Lâm", group:"context", once:true, minRealm:2, maxRealm:9,
     req: S => S.talents.some(id => (TTTK.getById(TTTK.TALENTS,id)||{}).rarity === "red"),
@@ -1189,7 +1260,8 @@ TTTK.createTombEvent = function(E, S, tomb){
 TTTK.pickAnnualEvent = function(E, S){
   // 1. Cổ Mộ Tiền Kiếp (ưu tiên thấp nhưng độc đáo, tối đa 1 lần mỗi ngôi mộ chưa khai quật)
   const unlootedTombs = (E.getMeta().tombs || []).filter(t => !t.looted && t.realm <= S.realm + 2);
-  if(unlootedTombs.length && S.realm >= 1 && E.rng() < 0.07){
+  const tombChance = (E.getMeta().rpUnlocks && E.getMeta().rpUnlocks.rp_tomb_rate) ? 0.18 : 0.07;
+  if(unlootedTombs.length && S.realm >= 1 && E.rng() < tombChance){
     return TTTK.createTombEvent(E, S, E.pick(unlootedTombs));
   }
 

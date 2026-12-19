@@ -59,12 +59,18 @@ TTTK.Engine = (function(){
       lives: 0,
       bonusPoints: 0,
       seenTalents: {},
+      seenManuals: { m_dan_khi: true },
+      seenSkills: { s_co_so_quyen: true },
+      seenArtifacts: {},
       discoveredFusions: {},
       discoveredEvents: {},
       vowTitles: {},
       tombs: [],
       history: [],
-      settings: { fontSize: "md", ceremony: true, darkMode: false }
+      rpUnlocks: {},
+      legacyManualId: null,
+      legacySkillId: null,
+      settings: { fontSize: "md", ceremony: true, darkMode: false, haptic: true, bgm: true, sfx: true }
     };
   }
 
@@ -84,7 +90,7 @@ TTTK.Engine = (function(){
         const parsed = JSON.parse(raw);
         if(parsed && parsed.meta){
           meta = Object.assign(defaultMeta(), parsed.meta);
-          meta.settings = Object.assign({ fontSize:"md", ceremony:true, darkMode:false }, parsed.meta.settings || {});
+          meta.settings = Object.assign({ fontSize:"md", ceremony:true, darkMode:false, haptic:true, bgm:true, sfx:true }, parsed.meta.settings || {});
           meta.schema = TTTK.SCHEMA_VERSION;
         }
         if(parsed && parsed.state && !parsed.state.dead){
@@ -128,6 +134,18 @@ TTTK.Engine = (function(){
     s.looseTribCount = s.looseTribCount || 0;
     s.looseNextTrib = s.looseNextTrib || 0;
     s.pendingModal = s.pendingModal || null;
+    s.foundationTier = s.foundationTier || null;
+    s.goldenCoreRank = s.goldenCoreRank || null;
+    s.nascentPhenom = s.nascentPhenom || null;
+    s.sect = s.sect || null;
+    s.materials = s.materials || { herb: 2, ore: 1 };
+    s.partner = s.partner || null;
+    s.endlessMode = !!s.endlessMode;
+    s.regionId = s.regionId || "trung_chau";
+    s.abode = s.abode || { field: 0, furnace: 0, array: 0 };
+    if(!Array.isArray(s.prodigies) || !s.prodigies.length){
+      s.prodigies = generateProdigies();
+    }
     if(s.activeEvent){
       const hasFn = Array.isArray(s.activeEvent.choices) && s.activeEvent.choices.every(c => typeof c.run === "function");
       if(!hasFn){
@@ -165,6 +183,15 @@ TTTK.Engine = (function(){
     if(typeof onChange === "function") onChange();
   }
 
+  function vibrate(pattern){
+    try{
+      if(meta && meta.settings && meta.settings.haptic === false) return;
+      if(typeof navigator !== "undefined" && typeof navigator.vibrate === "function"){
+        navigator.vibrate(pattern);
+      }
+    }catch(_){}
+  }
+
   // PRNG gắn với state hiện tại
   function rng(){
     if(!state) return Math.random();
@@ -187,6 +214,25 @@ TTTK.Engine = (function(){
       if(r <= 0) return item;
     }
     return list[list.length - 1];
+  }
+
+  function generateProdigies(){
+    const pool = (TTTK.PRODIGY_NAMES || []).slice();
+    const out = [];
+    for(let i = 0; i < 7 && pool.length; i++){
+      const idx = Math.floor(rng() * pool.length);
+      const nm = pool.splice(idx, 1)[0];
+      const r = Math.min(2, Math.floor(i / 3));
+      out.push({
+        id: "prg_" + (i + 1),
+        name: nm,
+        realm: r,
+        power: 18 + r * 22 + Math.floor(rng() * 14),
+        lastChallenged: 0,
+        defeated: false
+      });
+    }
+    return out;
   }
 
   // Ghi nhận Quẻ Thiên Cơ (RNG Luck Telemetry)
@@ -279,7 +325,7 @@ TTTK.Engine = (function(){
 
   function defaultRootElems(rootId){
     if(rootId === "pham_thai") return ["vo"];
-    if(rootId === "ngu_hanh") return ["kim","moc","thuy","hoa","tho"];
+    if(rootId === "ngu_hanh" || rootId === "ngu_hanh_chan") return ["kim","moc","thuy","hoa","tho"];
     if(rootId === "tu_hanh") return ["kim","moc","thuy","hoa"];
     if(rootId === "tam_hanh") return ["moc","hoa","tho"];
     if(rootId === "song_hanh") return ["kim","thuy"];
@@ -291,7 +337,7 @@ TTTK.Engine = (function(){
 
   function rollRootElems(rootId){
     if(rootId === "pham_thai") return ["vo"];
-    if(rootId === "ngu_hanh") return TTTK.FIVE_ELEMENTS.slice();
+    if(rootId === "ngu_hanh" || rootId === "ngu_hanh_chan") return TTTK.FIVE_ELEMENTS.slice();
     if(rootId === "di_bien") return ["loi","kiem"];
     if(rootId === "hon_don") return TTTK.ALL_ELEMENTS.slice();
     const countMap = { tu_hanh:4, tam_hanh:3, song_hanh:2, thien_linh:1 };
@@ -458,7 +504,8 @@ TTTK.Engine = (function(){
       if(!eq) return;
       const def = TTTK.getById(TTTK.ARTIFACTS, eq.id);
       if(!def) return;
-      const factor = eq.dura <= 30 ? 0.5 : 1.0; // Rạn Nứt = 50% hiệu lực
+      const enhMult = 1 + (eq.enh || 0) * 0.15;
+      const factor = (eq.dura <= 30 ? 0.5 : 1.0) * enhMult; // Rạn Nứt = 50%, Cường hóa +15%/cấp
       for(const k of Object.keys(def.mods || {})){
         if(typeof out[k] === "number") out[k] += def.mods[k] * factor;
       }
@@ -501,6 +548,55 @@ TTTK.Engine = (function(){
     }
     if(root){
       out.btPct += root.btBonus || 0;
+    }
+    if(target && target.foundationTier && TTTK.FOUNDATION_TIERS && TTTK.FOUNDATION_TIERS[target.foundationTier]){
+      const fm = TTTK.FOUNDATION_TIERS[target.foundationTier].mods || {};
+      for(const k of Object.keys(fm)){
+        if(typeof out[k] === "number") out[k] += fm[k];
+      }
+    }
+    if(target && target.goldenCoreRank && TTTK.GOLDEN_CORE_TIERS && TTTK.GOLDEN_CORE_TIERS[target.goldenCoreRank]){
+      const gm = TTTK.GOLDEN_CORE_TIERS[target.goldenCoreRank].mods || {};
+      for(const k of Object.keys(gm)){
+        if(typeof out[k] === "number") out[k] += gm[k];
+      }
+    }
+    if(target && target.nascentPhenom && TTTK.NASCENT_PHENOMENA && TTTK.NASCENT_PHENOMENA[target.nascentPhenom]){
+      const nm = TTTK.NASCENT_PHENOMENA[target.nascentPhenom].mods || {};
+      for(const k of Object.keys(nm)){
+        if(typeof out[k] === "number") out[k] += nm[k];
+      }
+    }
+    if(target && target.sect){
+      const sc = TTTK.getById(TTTK.SECTS, target.sect.id);
+      if(sc && sc.mods){
+        for(const k of Object.keys(sc.mods)){
+          if(typeof out[k] === "number") out[k] += sc.mods[k];
+        }
+      }
+      const rk = TTTK.SECT_RANKS[target.sect.rank || 0];
+      if(rk) out.tuviPct += rk.tuviBonus || 0;
+    }
+    if(target && target.partner){
+      out.tuviPct += 0.15;
+      out.btPct += 0.03;
+      out.manualSpeed += 0.10;
+      out.injRes += 0.10;
+    }
+    if(target && target.regionId){
+      const rg = TTTK.getById(TTTK.REGIONS, target.regionId);
+      if(rg && rg.mods){
+        for(const k of Object.keys(rg.mods)){
+          if(typeof out[k] === "number") out[k] += rg.mods[k];
+        }
+      }
+    }
+    if(target && target.abode){
+      const arrLv = target.abode.array || 0;
+      if(arrLv > 0){
+        out.injRes += arrLv * 0.04;
+        out.ambushCut += arrLv * 0.15;
+      }
     }
     if(era){
       out.btPct += era.btBonus || 0;
@@ -719,6 +815,7 @@ TTTK.Engine = (function(){
       addLog(`【Tàn Quyển Đạo Vận】 Đã sở hữu [${m.name}], tự chuyển hóa thành +${expGain} Lĩnh Ngộ, Tu Vi & +${stGain} Linh Thạch!`, "major");
     } else {
       state.manuals[manualId] = 0;
+      meta.seenManuals = meta.seenManuals || {}; meta.seenManuals[manualId] = true;
       addLog(`【Thu Được Công Pháp】 Từ ${source || "Kỳ Ngộ"} lĩnh hội được [${m.name}] (${TTTK.RARITY[m.rarity].name}). Xem & chuyển tu tại Tàng Kinh Các!`, "major");
     }
   }
@@ -776,6 +873,7 @@ TTTK.Engine = (function(){
       addLog(`【Võ Ý Tàn Bi】 Đã sở hữu [${sk.name}], tự chuyển hóa thành +${expGain} Lĩnh Ngộ Võ Kỹ, Tu Vi & +${stGain} Linh Thạch!`, "major");
     } else {
       state.skills[skillId] = 0;
+      meta.seenSkills = meta.seenSkills || {}; meta.seenSkills[skillId] = true;
       const elName = (TTTK.ELEMENTS[sk.elem] || {name:""}).name;
       addLog(`【Thu Được Võ Kỹ】 Từ ${source || "Kỳ Ngộ"} lĩnh hội [${sk.name}] (Hệ ${elName} • ${TTTK.RARITY[sk.rarity].name}). Xem tại Tàng Kinh Các!`, "major");
     }
@@ -827,6 +925,7 @@ TTTK.Engine = (function(){
     const a = TTTK.getById(TTTK.ARTIFACTS, artifactId);
     if(!a) return;
     const inst = { uid: "art_" + (++state.uidSeq), id: a.id, dura: a.maxDura };
+    meta.seenArtifacts = meta.seenArtifacts || {}; meta.seenArtifacts[a.id] = true;
     state.artifacts.push(inst);
     // Tự động trang bị nếu ô đang trống
     if(!state.equipped[a.slot]){
@@ -1047,6 +1146,19 @@ TTTK.Engine = (function(){
       btPity: 0, btPillBuff: 0,
       arrayOn: false,
       rootElems: [],
+      foundationTier: null,
+      goldenCoreRank: null,
+      nascentPhenom: null,
+      sect: null,
+      materials: {
+        herb: 2 + ((meta.rpUnlocks && meta.rpUnlocks.rp_herb_start) ? 4 : 0),
+        ore:  1 + ((meta.rpUnlocks && meta.rpUnlocks.rp_herb_start) ? 2 : 0)
+      },
+      partner: null,
+      endlessMode: false,
+      regionId: "trung_chau",
+      abode: { field: 0, furnace: 0, array: 0 },
+      prodigies: [],
       manuals: { m_dan_khi: 0 },
       activeManual: "m_dan_khi",
       skills: { s_co_so_quyen: 0 },
@@ -1090,6 +1202,7 @@ TTTK.Engine = (function(){
     const startEra = pick(TTTK.WORLD_ERAS);
     state.eraId = startEra.id;
     state.eraLeft = 80 + Math.floor(rng() * 71);
+    state.prodigies = generateProdigies();
 
     // 4. Ghi nhận khám phá vào Meta
     state.talents.forEach(id => { meta.seenTalents[id] = true; });
@@ -1119,6 +1232,22 @@ TTTK.Engine = (function(){
       addLog(`★ KÍCH HOẠT ẤN CỘNG HƯỞNG BIẾN DỊ ĐỎ: ${fusions.map(f=>f.name).join(", ")}!`, "critical");
     }
     addLog(`Thiên Thời hiện tại: [${startEra.name}] (${state.eraLeft} năm). ${startEra.desc}`, "major");
+    if(meta.rpUnlocks && meta.rpUnlocks.rp_keep_manual && meta.legacyManualId && state.manuals[meta.legacyManualId] === undefined){
+      const lm = TTTK.getById(TTTK.MANUALS, meta.legacyManualId);
+      if(lm){
+        state.manuals[lm.id] = 0;
+        state.activeManual = lm.id;
+        addLog(`★ 【Truyền Thừa Luân Hồi】 Mang theo Công Pháp kiếp trước [${lm.name}]!`, "major");
+      }
+    }
+    if(meta.rpUnlocks && meta.rpUnlocks.rp_keep_skill && meta.legacySkillId && state.skills[meta.legacySkillId] === undefined){
+      const ls = TTTK.getById(TTTK.SKILLS, meta.legacySkillId);
+      if(ls){
+        state.skills[ls.id] = 0;
+        state.activeSkill = ls.id;
+        addLog(`★ 【Truyền Thừa Luân Hồi】 Mang theo Võ Kỹ kiếp trước [${ls.name}]!`, "major");
+      }
+    }
 
     saveAll();
 
@@ -1154,8 +1283,18 @@ TTTK.Engine = (function(){
       }
     }
 
-    // 2. Linh Thạch bị động (như Lục Ngọc Tiểu Bình)
+    // 2. Linh Thạch bị động (như Lục Ngọc Tiểu Bình) & Bổng Lộc Tông Môn
     if(mods.yearlyStones > 0) addStones(mods.yearlyStones);
+    if(state.sect){
+      const rk = TTTK.SECT_RANKS[state.sect.rank || 0];
+      if(rk && rk.salary) addStones(rk.salary);
+    }
+    // Thu thập nguyên liệu theo Ngũ Vực & Linh Điền Động Phủ
+    const curReg = TTTK.getById(TTTK.REGIONS, state.regionId) || TTTK.REGIONS[0];
+    const fieldLv = (state.abode && state.abode.field) || 0;
+    if(rng() < (curReg.herbRate || 0.24)){ state.materials.herb = (state.materials.herb || 0) + 1; }
+    if(fieldLv > 0 && rng() < (fieldLv >= 5 ? 1.0 : fieldLv * 0.16)){ state.materials.herb = (state.materials.herb || 0) + 1; }
+    if(rng() < (curReg.oreRate || 0.16)){ state.materials.ore = (state.materials.ore || 0) + 1; }
 
     // 3. Tu luyện Tu Vi & Lĩnh Ngộ Công Pháp
     const gain = getYearlyTuvi();
@@ -1183,6 +1322,17 @@ TTTK.Engine = (function(){
     if(state.disciple && state.disciple.stage < 3) state.disciple.years++;
     if(state.year % 18 === 0 && state.relations.length){
       state.relations.forEach(r => { if(r.realm < 9 && rng() < 0.35) r.realm++; });
+    }
+    // NPC Thiên Kiêu tự tu luyện & đột phá song song
+    if(state.year % 12 === 0 && Array.isArray(state.prodigies)){
+      state.prodigies.forEach(p => {
+        if(p.realm < 9 && rng() < 0.32){
+          p.realm++;
+          p.power += 22 + Math.floor(rng() * 14);
+        } else {
+          p.power += 3 + Math.floor(rng() * 5);
+        }
+      });
     }
 
     // 6. Thiên Thời Thế Cục Động (xoay vòng mỗi 80-150 năm)
@@ -1217,7 +1367,7 @@ TTTK.Engine = (function(){
     // 9. Túc Địch phục kích khi yếu (Đạo Thương/Đan Độc cao) hoặc thời loạn
     const era = TTTK.getById(TTTK.WORLD_ERAS, state.eraId) || TTTK.WORLD_ERAS[0];
     const nemeses = state.relations.filter(r => r.type === "nemesis");
-    let ambushRate = 0.02 + (era.ambushDelta || 0) + (mods.ambushAdd || 0) - (mods.ambushCut || 0)*0.04;
+    let ambushRate = 0.02 + (era.ambushDelta || 0) + (curReg.ambushDelta || 0) + (mods.ambushAdd || 0) - (mods.ambushCut || 0)*0.04;
     if(nemeses.length) ambushRate += 0.035 + (state.injury >= 25 ? 0.04 : 0);
     if(state.realm >= 1 && rng() < Math.max(0.005, ambushRate)){
       const foe = nemeses.length ? pick(nemeses) : { name:"Tán Tu Cướp Đạo", realm: state.realm };
@@ -1226,18 +1376,9 @@ TTTK.Engine = (function(){
         const a = pick(allies);
         addLog(`【Ân Nhân Tương Trợ】 ${foe.name} định đánh lén nhưng Ân Nhân [${a.name}] kịp thời xuất hiện bức lui địch thủ!`, "major");
       } else {
-        const winRate = 0.55 + (getCombatPower() - foe.realm * 20) * 0.006;
-        if(rollLucky(winRate, "Chống Phục Kích")){
-          const loot = 60 + foe.realm * 50;
-          addStones(loot);
-          addLog(`【Phản Sát Phục Kích】 ${foe.name} đánh lén bất thành, bị ngươi đánh bại (+${loot} Linh Thạch)!`, "major");
-        } else {
-          const blocked = damageArtifact("defense", 18);
-          if(!blocked){
-            addInjury(14 + Math.min(12, foe.realm * 2));
-            addLog(`【Bị Phục Kích】 ${foe.name} bất ngờ tập kích khiến ngươi bị thương!`, "major");
-          }
-        }
+        startCombat(foe.name, foe.realm, foe.id || null, "Phục Kích");
+        saveAll(); notify();
+        return "modal";
       }
     }
 
@@ -1327,7 +1468,7 @@ TTTK.Engine = (function(){
       if(tribWaves > 0){
         startTribulation(false, nextRealmIdx, tribWaves);
       } else {
-        completeRealmAdvance(nextRealmIdx);
+        completeRealmAdvance(nextRealmIdx, forceMode);
       }
     } else {
       const mods = getTotalMods();
@@ -1345,7 +1486,7 @@ TTTK.Engine = (function(){
     saveAll(); notify();
   }
 
-  function completeRealmAdvance(nextRealmIdx){
+  function completeRealmAdvance(nextRealmIdx, forceMode){
     if(nextRealmIdx >= TTTK.REALMS.length){
       finishLife("Phi Thăng Tiên Giới — Vạn Cổ Trường Tồn", "Vượt qua Cửu Trọng Thiên Kiếp, bạch nhật phi thăng!", true);
       return;
@@ -1356,7 +1497,58 @@ TTTK.Engine = (function(){
     state.btPity = 0;
     const r = TTTK.REALMS[state.realm];
     TTTK.STAT_KEYS.forEach(k => addStat(k, 1));
+    vibrate([25, 40, 35]);
+    if(TTTK.Audio) TTTK.Audio.playSfx("breakthrough");
     addLog(`━━━ TẤN THĂNG ĐẠI CẢNH GIỚI: ${r.name.toUpperCase()} ━━━ Thọ nguyên & Trần chỉ số đại tăng!`, "critical");
+    if(state.realm === 2 && !state.foundationTier){
+      const totalStat = TTTK.STAT_KEYS.reduce((s, k) => s + getEffectiveStat(k), 0);
+      const rootDef = TTTK.getById(TTTK.SPIRIT_ROOTS, state.rootId);
+      const rootTier = rootDef ? (TTTK.RARITY[rootDef.rarity] || {tier:1}).tier : 1;
+      const hasRed = (state.talents || []).some(id => (TTTK.getById(TTTK.TALENTS, id)||{}).rarity === "red");
+      const score = totalStat + rootTier * 4 + (hasRed ? 14 : 0) + (forceMode ? 20 : 0);
+      let fKey = "nhan";
+      if(score >= 105 || ((state.rootId === "hon_don" || state.rootId === "ngu_hanh_chan") && totalStat >= 72) || (forceMode && totalStat >= 68)){
+        fKey = "thien";
+      } else if(score >= 76){
+        fKey = "dia";
+      }
+      state.foundationTier = fKey;
+      const fObj = TTTK.FOUNDATION_TIERS[fKey];
+      addLog(`★ 【ĐÚC THÀNH ${fObj.name.toUpperCase()}】 ${fObj.desc}`, "critical");
+    }
+    if(state.realm === 3 && !state.goldenCoreRank){
+      const totalStat = TTTK.STAT_KEYS.reduce((s, k) => s + getEffectiveStat(k), 0);
+      const fBonus = state.foundationTier === "thien" ? 28 : (state.foundationTier === "dia" ? 14 : 0);
+      const mLv = getManualLevelInfo(state.manuals[state.activeManual] || 0).cur.lv;
+      const sLv = getManualLevelInfo(state.skills[state.activeSkill] || 0).cur.lv;
+      const cb = getComboMods(state);
+      const cbBonus = cb ? (cb.type === "signature" ? 18 : 8) : 0;
+      const score = totalStat + fBonus + (mLv + sLv) * 5 + cbBonus + (forceMode ? 18 : 0);
+      let rank = 9;
+      if(score >= 190) rank = 1;
+      else if(score >= 165) rank = 2;
+      else if(score >= 145) rank = 3;
+      else if(score >= 125) rank = 4;
+      else if(score >= 110) rank = 5;
+      else if(score >= 95)  rank = 6;
+      else if(score >= 82)  rank = 7;
+      else if(score >= 70)  rank = 8;
+      state.goldenCoreRank = rank;
+      const gc = TTTK.GOLDEN_CORE_TIERS[rank];
+      addLog(`★ 【KẾT THÀNH ${gc.name.toUpperCase()}】 ${gc.desc}`, "critical");
+    }
+    if(state.realm === 4 && !state.nascentPhenom){
+      const mDef = TTTK.getById(TTTK.MANUALS, state.activeManual);
+      const el = mDef ? mDef.elem : "vo";
+      let pKey = "am_duong";
+      if(state.goldenCoreRank && state.goldenCoreRank <= 2 && state.foundationTier === "thien") pKey = "tien_vuong";
+      else if(el === "kiem" || state.talents.includes("tc_kiemthe")) pKey = "kiem_ha";
+      else if(el === "loi" || state.talents.includes("tc_loithe")) pKey = "loi_tri";
+      else if(el === "moc" || el === "thuy" || state.talents.includes("tc_truongthanh")) pKey = "thanh_lien";
+      state.nascentPhenom = pKey;
+      const np = TTTK.NASCENT_PHENOMENA[pKey];
+      addLog(`★ 【NGUYÊN ANH DỊ TƯỢNG: ${np.name.toUpperCase()}】 ${np.desc}`, "critical");
+    }
     // Thiên Đạo Tẩy Lễ nếu vượt kiếp trong Thiên Đạo Bạo Loạn
     if(state.eraId === "bao_loan" && r.trib > 0){
       state.extraSoftCap = Math.min(14, (state.extraSoftCap||0) + 2);
@@ -1422,6 +1614,9 @@ TTTK.Engine = (function(){
 
     T.hp = Math.max(0, T.hp - dmg);
     T.log.push(msg);
+    T.lastStrike = Date.now();
+    if(TTTK.Audio) TTTK.Audio.playSfx("thunder");
+    vibrate([30, 20, 45]);
 
     if(T.hp <= 0){
       // Kiểm tra Niết Bàn Thiên Phượng Huyết cứu 1 mạng
@@ -1561,7 +1756,9 @@ TTTK.Engine = (function(){
     const earnedRp = Math.round(baseRp * vowMult);
     meta.rp += earnedRp;
     meta.lives++;
-    meta.bonusPoints = Math.min(5, Math.floor(meta.rp / 180));
+    meta.bonusPoints = Math.max(meta.bonusPoints || 0, Math.min(5, Math.floor(meta.rp / 180)));
+    if(state.activeManual && state.activeManual !== "m_dan_khi") meta.legacyManualId = state.activeManual;
+    if(state.activeSkill && state.activeSkill !== "s_co_so_quyen") meta.legacySkillId = state.activeSkill;
 
     // Mở khóa Danh Hiệu Khổ Hạnh vĩnh viễn nếu đạt Đại Kết Cục
     if(isGrand && state.vows.length){
@@ -1692,7 +1889,7 @@ TTTK.Engine = (function(){
     return [
       `═══ BIÊN NIÊN SỬ TU TIÊN ═══`,
       `Đạo Hiệu: ${state.name} | Mã Seed: ${state.seed}`,
-      `Linh Căn: ${root ? root.name : "?"}`,
+      `Linh Căn: ${root ? root.name : "?"}${state.foundationTier && TTTK.FOUNDATION_TIERS[state.foundationTier] ? " | " + TTTK.FOUNDATION_TIERS[state.foundationTier].name : ""}`,
       `Thiên Phú: ${tNames}`,
       `Thành Tựu: ${TTTK.REALMS[state.realm].name} • Thọ ${state.age} tuổi (${state.year} năm tu hành)`,
       `Kết Cục: ${state.endingTitle || "Đang tu hành"} (${state.deathCause || "Tại thế"})`,
@@ -1709,6 +1906,348 @@ TTTK.Engine = (function(){
 
   function deleteTomb(id){
     meta.tombs = (meta.tombs || []).filter(t => t.id !== id);
+    saveAll(); notify();
+  }
+
+  // ============================================================
+  // TÔNG MÔN, LUYỆN ĐAN & LUYỆN KHÍ CƯỜNG HÓA (v25.5)
+  // ============================================================
+  function joinSect(sectId){
+    if(!state || state.dead || state.realm < 1) return;
+    if(state.sect){ addLog("Ngươi đã thuộc về một Tông Môn rồi.", "minor"); notify(); return; }
+    const sc = TTTK.getById(TTTK.SECTS, sectId);
+    if(!sc) return;
+    state.sect = { id: sc.id, rank: 0, contrib: 20, lastMissionYear: 0, foundedName: "" };
+    addLog(`【Bái Nhập Tông Môn】 Chính thức gia nhập [${sc.name}] với thân phận Ngoại Môn Đệ Tử (+20 Cống Hiến).`, "major");
+    saveAll(); notify();
+  }
+
+  function doSectMission(){
+    if(!state || state.dead || !state.sect || state.activeEvent || state.pendingModal) return;
+    if(state.year < (state.sect.lastMissionYear || 0) + 3){
+      const wait = (state.sect.lastMissionYear || 0) + 3 - state.year;
+      addLog(`Nhiệm vụ Tông Môn đang hồi, hãy chờ thêm ${wait} năm.`, "minor"); notify(); return;
+    }
+    state.sect.lastMissionYear = state.year;
+    const sc = TTTK.getById(TTTK.SECTS, state.sect.id);
+    const rank = state.sect.rank || 0;
+    const contribGain = 35 + state.realm * 18 + rank * 15;
+    const stoneGain = 40 + state.realm * 35;
+    const herbGain = 1 + (rng() < 0.55 ? 1 : 0);
+    const oreGain = rng() < 0.5 ? 1 : 0;
+    state.sect.contrib += contribGain;
+    addStones(stoneGain);
+    state.materials.herb = (state.materials.herb || 0) + herbGain;
+    state.materials.ore = (state.materials.ore || 0) + oreGain;
+    addManualExp(25 + state.realm * 8);
+    addLog(`【Nhiệm Vụ ${sc ? sc.name : "Tông Môn"}】 Hoàn thành xuất sắc! Nhận +${contribGain} Cống Hiến, +${stoneGain} LT, +${herbGain} Linh Thảo${oreGain ? ", +1 Tinh Thiết" : ""}.`, "major");
+    saveAll(); notify();
+  }
+
+  function promoteSectRank(){
+    if(!state || state.dead || !state.sect) return;
+    const curLv = state.sect.rank || 0;
+    const next = TTTK.SECT_RANKS[curLv + 1];
+    if(!next) return;
+    if(state.realm < next.minRealm){
+      addLog(`Cần đạt cảnh giới ${TTTK.REALMS[next.minRealm].name} mới có thể thăng lên ${next.name}!`, "minor"); notify(); return;
+    }
+    if(state.sect.contrib < next.needContrib){
+      addLog(`Cần ${next.needContrib} Điểm Cống Hiến để thăng chức ${next.name}!`, "minor"); notify(); return;
+    }
+    state.sect.contrib -= next.needContrib;
+    state.sect.rank = next.lv;
+    addLog(`★ 【THĂNG CHỨC TÔNG MÔN】 Ngươi được phong làm [${next.name}] (+${Math.round(next.tuviBonus*100)}% Tu Vi, bổng lộc ${next.salary} LT/năm)!`, "critical");
+    saveAll(); notify();
+  }
+
+  function foundOwnSect(){
+    if(!state || state.dead || state.realm < 5) return;
+    if(state.sect && state.sect.foundedName) return;
+    const cost = 600;
+    if(state.stones < cost){ addLog(`Cần ${cost} Linh Thạch để Khai Tông Lập Phái!`, "minor"); notify(); return; }
+    state.stones -= cost;
+    const baseId = state.sect ? state.sect.id : "tan_tu";
+    const fname = `${state.name} Tiên Tông`;
+    state.sect = { id: baseId, rank: 4, contrib: (state.sect ? state.sect.contrib : 0) + 200, lastMissionYear: 0, foundedName: fname };
+    addLog(`━━━ KHAI TÔNG LẬP PHÁI: [${fname.toUpperCase()}] ━━━ Trở thành Tông Chủ nhất phương, bổng lộc 240 LT/năm & +24% Tu Vi!`, "critical");
+    saveAll(); notify();
+  }
+
+  function buySectReward(kind){
+    if(!state || state.dead || !state.sect) return;
+    const S = state;
+    if(kind === "herb"){
+      if(S.sect.contrib < 40) return;
+      S.sect.contrib -= 40; S.materials.herb = (S.materials.herb || 0) + 3;
+      addLog("Đổi 40 Cống Hiến lấy 3 Linh Thảo tại Tàng Bảo Các Tông Môn.", "minor");
+    } else if(kind === "ore"){
+      if(S.sect.contrib < 50) return;
+      S.sect.contrib -= 50; S.materials.ore = (S.materials.ore || 0) + 2;
+      addLog("Đổi 50 Cống Hiến lấy 2 Tinh Thiết Luyện Khí.", "minor");
+    } else if(kind === "tea"){
+      if(S.sect.contrib < 90) return;
+      S.sect.contrib -= 90; addItem("dan_ngodao", 1);
+      addLog("Đổi 90 Cống Hiến lấy 1 Ngộ Đạo Linh Trà.", "minor");
+    } else if(kind === "manual"){
+      if(S.sect.contrib < 180) return;
+      const sc = TTTK.getById(TTTK.SECTS, S.sect.id);
+      const pool = TTTK.MANUALS.filter(m => S.manuals[m.id] === undefined && (m.elem === (sc && sc.elem) || TTTK.RARITY[m.rarity].tier <= Math.min(5, S.realm + 1)));
+      if(!pool.length){ addLog("Đã lĩnh hội hết công pháp trong Tàng Kinh Các Tông Môn!", "minor"); notify(); return; }
+      S.sect.contrib -= 180;
+      const chosen = pick(pool);
+      grantManual(chosen.id, "Tàng Bảo Các Tông Môn");
+    }
+    saveAll(); notify();
+  }
+
+  function craftPill(recipeId){
+    if(!state || state.dead) return;
+    const rc = TTTK.getById(TTTK.ALCHEMY_RECIPES, recipeId);
+    if(!rc) return;
+    if((state.materials.herb || 0) < rc.herb || state.stones < rc.stones){
+      addLog(`Không đủ nguyên liệu (cần ${rc.herb} Linh Thảo & ${rc.stones} LT).`, "minor"); notify(); return;
+    }
+    state.materials.herb -= rc.herb;
+    state.stones -= rc.stones;
+    const sc = state.sect ? TTTK.getById(TTTK.SECTS, state.sect.id) : null;
+    const sectBonus = (sc && sc.alchemyBonus) || 0;
+    const nt = getEffectiveStat("ngo_tinh");
+    const furnLv = (state.abode && state.abode.furnace) || 0;
+    const rate = Math.min(0.96, rc.baseRate + (nt - 10) * 0.008 + sectBonus + furnLv * 0.04);
+    if(rollLucky(rate, rc.name)){
+      const crit = rng() < (0.18 + sectBonus + furnLv * 0.05);
+      const qty = crit ? 2 : 1;
+      addItem(rc.itemId, qty);
+      if(TTTK.Audio) TTTK.Audio.playSfx("pill");
+      addLog(crit
+        ? `★ 【ĐAN THÀNH CỰC PHẨM】 Lò đan tỏa hương thơm ngát, luyện thành x2 [${(TTTK.getById(TTTK.ITEMS, rc.itemId)||{}).name}]!`
+        : `【Luyện Đan Thành Công】 Thu được 1 [${(TTTK.getById(TTTK.ITEMS, rc.itemId)||{}).name}].`, crit ? "major" : "minor");
+    } else {
+      addToxicity(6);
+      addLog(`【Nổ Lò Luyện Đan】 Hỏa hầu thất soát, mất nguyên liệu và hít phải chút đan độc (+6 Đan Độc).`, "minor");
+    }
+    saveAll(); notify();
+  }
+
+  function enhanceArtifact(slot){
+    if(!state || state.dead || !state.equipped[slot]) return;
+    const eq = state.equipped[slot];
+    const curEnh = eq.enh || 0;
+    if(curEnh >= 5){ addLog("Pháp Bảo đã đạt cường hóa tối đa (+5)!", "minor"); notify(); return; }
+    const oreCost = 1 + curEnh;
+    const stoneCost = Math.round((70 + curEnh * 85) * getPriceMult());
+    if((state.materials.ore || 0) < oreCost || state.stones < stoneCost){
+      addLog(`Cần ${oreCost} Tinh Thiết & ${stoneCost} LT để cường hóa lên +${curEnh + 1}.`, "minor"); notify(); return;
+    }
+    state.materials.ore -= oreCost;
+    state.stones -= stoneCost;
+    const rate = Math.max(0.45, 0.88 - curEnh * 0.10 + (getEffectiveStat("ngo_tinh") - 12) * 0.006);
+    const def = TTTK.getById(TTTK.ARTIFACTS, eq.id);
+    if(rollLucky(rate, "Cường Hóa Pháp Bảo")){
+      eq.enh = curEnh + 1;
+      eq.dura = Math.min(100, eq.dura + 15);
+      addLog(`★ 【CƯỜNG HÓA THÀNH CÔNG】 [${def.name}] đạt +${eq.enh} (hiệu lực +${eq.enh * 15}%, +15% Độ Bền)!`, "major");
+    } else {
+      addLog(`【Cường Hóa Thất Bại】 Tế luyện [${def.name}] bất thành, hao tổn nguyên liệu nhưng Pháp Bảo vẫn nguyên vẹn.`, "minor");
+    }
+    saveAll(); notify();
+  }
+
+  // ============================================================
+  // ĐẤU PHÁP TƯƠNG TÁC (2-3 HIỆP), CỬA HÀNG RP & ĐẠO LỮ (v25.6)
+  // ============================================================
+  function startCombat(foeName, foeRealm, foeId, reason){
+    stopAuto("Đấu Pháp");
+    vibrate(25);
+    state.pendingModal = {
+      type: "combat",
+      foeName: foeName || "Tán Tu Cướp Đạo",
+      foeRealm: Math.min(9, foeRealm || state.realm),
+      foeId: foeId || null,
+      round: 1,
+      maxRounds: 3,
+      playerHp: 100,
+      foeHp: 100,
+      log: [`⚔ 【${reason || "Đấu Pháp"}】 ${foeName} (${TTTK.REALMS[Math.min(9, foeRealm || state.realm)].name}) bất ngờ xuất thủ! Hãy chọn chiến pháp ứng chiến!`]
+    };
+  }
+
+  function challengeNemesis(relId){
+    if(!state || state.dead || state.activeEvent || state.pendingModal) return;
+    const foe = state.relations.find(r => r.id === relId && r.type === "nemesis");
+    if(!foe) return;
+    startCombat(foe.name, foe.realm, foe.id, "Khiêu Chiến Túc Địch");
+    saveAll(); notify();
+  }
+
+  function chooseCombatTactic(tactic){
+    if(!state || !state.pendingModal || state.pendingModal.type !== "combat") return;
+    const C = state.pendingModal;
+    const myPow = getCombatPower();
+    const foePow = Math.max(15, C.foeRealm * 22 + 18);
+    const ratio = Math.max(0.55, Math.min(1.85, myPow / foePow));
+    const sk = TTTK.getById(TTTK.SKILLS, state.activeSkill);
+    const skName = sk ? sk.name : "Võ Kỹ";
+
+    let pDmg = 0, fDmg = 0, msg = "";
+    if(tactic === "skill"){
+      const crit = rollLucky(0.32, "Đấu Pháp Bạo Kích");
+      fDmg = Math.round((28 + rng() * 14) * ratio * (crit ? 1.45 : 1));
+      pDmg = Math.round((16 + rng() * 10) / ratio);
+      msg = `Hiệp ${C.round} [Tung ${skName}]: Gây ${fDmg} sát thương${crit ? " (Bạo Kích!)" : ""}, chịu ${pDmg} phản kích.`;
+    } else if(tactic === "guard"){
+      const blocked = damageArtifact("defense", 10);
+      fDmg = Math.round((18 + rng() * 10) * ratio);
+      pDmg = blocked ? 0 : Math.round((7 + rng() * 6) / ratio);
+      msg = blocked
+        ? `Hiệp ${C.round} [Ngự Pháp Bảo]: Pháp bảo vỡ nát chắn trọn đòn, phản kích ${fDmg} sát thương!`
+        : `Hiệp ${C.round} [Ngự Pháp Bảo]: Phòng thủ vững chắc (chịu ${pDmg} thương), phản kích ${fDmg} sát thương.`;
+    } else if(tactic === "burst"){
+      const tuviCost = Math.round(realmNeed() * 0.08);
+      if(state.tuvi >= tuviCost) state.tuvi -= tuviCost;
+      else if(!state.looseImmortal) state.lifespanPenalty += 5;
+      fDmg = Math.round((44 + rng() * 18) * ratio);
+      pDmg = Math.round((20 + rng() * 12) / ratio);
+      msg = `Hiệp ${C.round} [Thiêu Đốt Linh Lực]: Dốc toàn lực đánh ra ${fDmg} sát thương kinh thiên, chịu ${pDmg} phản chấn!`;
+    }
+
+    C.foeHp = Math.max(0, C.foeHp - fDmg);
+    C.playerHp = Math.max(0, C.playerHp - pDmg);
+    C.log.push(msg);
+    vibrate(18);
+    if(TTTK.Audio) TTTK.Audio.playSfx("sword");
+
+    const finishCombat = (won) => {
+      state.pendingModal = null;
+      if(won){
+        vibrate([25, 35, 45]);
+        const loot = 75 + C.foeRealm * 55;
+        addStones(loot);
+        addSkillExp(40 + C.foeRealm * 10);
+        if(rng() < 0.55) state.materials.herb = (state.materials.herb || 0) + 1;
+        if(rng() < 0.45) state.materials.ore = (state.materials.ore || 0) + 1;
+        if(C.foeId){
+          state.relations = state.relations.filter(r => r.id !== C.foeId);
+          addLog(`★ 【TRẢM THẢO TRỪ CĂN】 Đánh bại Túc Địch [${C.foeName}], xóa sổ mối họa! Thu +${loot} LT & kinh nghiệm Võ Kỹ!`, "critical");
+        } else {
+          addLog(`【Đấu Pháp Toàn Thắng】 Đánh bại [${C.foeName}], thu +${loot} LT & kinh nghiệm Võ Kỹ!`, "major");
+        }
+      } else {
+        const inj = Math.max(10, Math.round((100 - C.playerHp) * 0.28));
+        addInjury(inj);
+        addLog(`【Đấu Pháp Thất Thế】 Không hạ được [${C.foeName}], mang thương rút lui.`, "major");
+      }
+    };
+
+    if(C.foeHp <= 0){
+      finishCombat(true);
+    } else if(C.playerHp <= 0){
+      finishCombat(false);
+    } else if(C.round >= C.maxRounds){
+      finishCombat(C.foeHp <= C.playerHp);
+    } else {
+      C.round++;
+    }
+    saveAll(); notify();
+  }
+
+  function buyRpPerk(perkId){
+    const perk = TTTK.getById(TTTK.RP_SHOP, perkId);
+    if(!perk) return { ok:false, msg:"Không tìm thấy đặc quyền." };
+    meta.rpUnlocks = meta.rpUnlocks || {};
+    if(meta.rpUnlocks[perkId]) return { ok:false, msg:"Đã mở khóa đặc quyền này rồi." };
+    if(meta.rp < perk.cost) return { ok:false, msg:`Cần ${perk.cost} RP để mở khóa.` };
+    meta.rp -= perk.cost;
+    meta.rpUnlocks[perkId] = true;
+    vibrate([20, 30, 30]);
+    saveAll(); notify();
+    return { ok:true, msg:`Đã mở khóa vĩnh viễn [${perk.name}]!` };
+  }
+
+  function continueEndless(){
+    if(!state || !state.dead) return;
+    if(!(meta.rpUnlocks && meta.rpUnlocks.rp_endless)) return;
+    state.dead = false;
+    state.endlessMode = true;
+    state.pendingModal = null;
+    state.looseImmortal = true;
+    state.looseNextTrib = state.year + 80;
+    state.injury = 0; state.toxicity = 0;
+    addLog("━━━ KHAI MỞ VÔ TẬN TIÊN ĐỒ ━━━ Tiếp tục chu du chư thiên, tự do tu luyện & tầm bảo vô tận!", "critical");
+    saveAll(); notify();
+  }
+
+  function bondPartner(relId){
+    if(!state || state.dead || state.partner) return;
+    if(state.vows.includes("thien_sat")){ addLog("【Thiên Sát Cô Tinh】 Không thể kết duyên Đạo Lữ!", "minor"); notify(); return; }
+    const ally = state.relations.find(r => r.id === relId && r.type === "ally");
+    if(!ally) return;
+    state.partner = { name: ally.name, realm: ally.realm, lastDualYear: 0 };
+    vibrate([20, 35, 25]);
+    addLog(`💕 【KẾT DUYÊN ĐẠO LỮ】 Ngươi cùng [${ally.name}] lập thệ song tu (+15% Tu Vi, +3% Đột Phá, +10% Lĩnh Ngộ & Kháng Thương)!`, "critical");
+    saveAll(); notify();
+  }
+
+  function dualCultivate(){
+    if(!state || state.dead || !state.partner || state.activeEvent || state.pendingModal) return;
+    if(state.year < (state.partner.lastDualYear || 0) + 3){
+      const wait = (state.partner.lastDualYear || 0) + 3 - state.year;
+      addLog(`Song Tu cần điều tức thêm ${wait} năm.`, "minor"); notify(); return;
+    }
+    state.partner.lastDualYear = state.year;
+    const gain = Math.round(getYearlyTuvi() * 1.4);
+    gainTuvi(gain);
+    addManualExp(45 + state.realm * 10);
+    state.injury = Math.max(0, state.injury - 10);
+    state.toxicity = Math.max(0, state.toxicity - 10);
+    addLog(`💕 【Song Tu Đạo Lữ】 Cùng [${state.partner.name}] giao hòa linh khí: +${gain} Tu Vi, tăng Lĩnh Ngộ & -10 Đạo Thương/Đan Độc!`, "major");
+    saveAll(); notify();
+  }
+
+  // ============================================================
+  // BẢN ĐỒ NGŨ VỰC, ĐỘNG PHỦ & THIÊN KIÊU BẢNG (v25.8)
+  // ============================================================
+  function travelRegion(regionId){
+    if(!state || state.dead || state.activeEvent || state.pendingModal) return;
+    if(state.regionId === regionId) return;
+    const rg = TTTK.getById(TTTK.REGIONS, regionId);
+    if(!rg) return;
+    const cost = Math.round((25 + state.realm * 15) * getPriceMult());
+    if(state.stones < cost){ addLog(`Cần ${cost} Linh Thạch để di chuyển sang [${rg.name}].`, "minor"); notify(); return; }
+    state.stones -= cost;
+    state.regionId = regionId;
+    addLog(`🗺 【Du Lịch Ngũ Vực】 Ngự phong đến [${rg.name}] (-${cost} LT). ${rg.desc}`, "major");
+    saveAll(); notify();
+  }
+
+  function upgradeAbode(kind){
+    if(!state || state.dead) return;
+    const def = TTTK.getById(TTTK.ABODE_UPGRADES, kind);
+    if(!def) return;
+    state.abode = state.abode || { field: 0, furnace: 0, array: 0 };
+    const curLv = state.abode[kind] || 0;
+    if(curLv >= def.maxLv){ addLog(`[${def.name}] đã đạt cấp tối đa!`, "minor"); notify(); return; }
+    const cost = Math.round((def.baseCost + curLv * def.costStep) * getPriceMult());
+    if(state.stones < cost){ addLog(`Cần ${cost} Linh Thạch để nâng cấp [${def.name}] lên Cấp ${curLv + 1}.`, "minor"); notify(); return; }
+    state.stones -= cost;
+    state.abode[kind] = curLv + 1;
+    vibrate([20, 30]);
+    if(TTTK.Audio) TTTK.Audio.playSfx("pill");
+    addLog(`★ 【NÂNG CẤP ĐỘNG PHỦ】 [${def.name}] đạt Cấp ${curLv + 1}/${def.maxLv}!`, "major");
+    saveAll(); notify();
+  }
+
+  function challengeProdigy(prgId){
+    if(!state || state.dead || state.activeEvent || state.pendingModal) return;
+    const p = (state.prodigies || []).find(x => x.id === prgId);
+    if(!p) return;
+    if(state.year < (p.lastChallenged || 0) + 5){
+      const wait = (p.lastChallenged || 0) + 5 - state.year;
+      addLog(`Vừa luận kiếm với ${p.name}, hãy chờ thêm ${wait} năm.`, "minor"); notify(); return;
+    }
+    p.lastChallenged = state.year;
+    startCombat(p.name + " (Thiên Kiêu)", p.realm, null, "Khiêu Chiến Thiên Kiêu Bảng");
     saveAll(); notify();
   }
 
@@ -1750,7 +2289,10 @@ TTTK.Engine = (function(){
     toggleAuto, stopAuto, setAutoSpeed, toggleAutoStop,
     getAutoState: () => ({ running: autoRunning, speed: autoSpeed, stats: autoStats, stops: autoStops }),
     exportSaveCode, importSaveCode, buildChronicleText,
-    setSetting, deleteTomb
+    setSetting, deleteTomb,
+    joinSect, doSectMission, promoteSectRank, foundOwnSect, buySectReward, craftPill, enhanceArtifact,
+    vibrate, startCombat, challengeNemesis, chooseCombatTactic, buyRpPerk, continueEndless, bondPartner, dualCultivate,
+    travelRegion, upgradeAbode, challengeProdigy
   };
 
   return publicAPI;
